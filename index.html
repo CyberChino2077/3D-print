@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrintLab 3D | Servicio y Emprendimiento de Impresión 3D</title>
+  <meta name="description" content="Servicio de impresión 3D para objetos simples, funcionales y personalizados: soportes, macetas, organizadores, llaveros y repuestos con entrega rápida.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2300ae42%22/><text y=%22.9em%22 font-size=%2280%22 x=%2212%22>🖨️</text></svg>">
+</head>
+<body>
+
+  <!-- =========================================================================
+       Navegación Superior (Estilo Bambu Lab)
+       ========================================================================= -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="#" class="brand-logo">
+        <div class="brand-icon">⚡</div>
+        <span>PrintLab<span style="color: var(--accent-green);">3D</span></span>
+        <span class="brand-badge">STUDIO</span>
+      </a>
+
+      <nav>
+        <ul class="nav-links">
+          <li><a href="#catalogo">Catálogo de Piezas</a></li>
+          <li><a href="#materiales">Materiales & Colores</a></li>
+          <li><a href="#tecnologia">Impresoras 3D</a></li>
+          <li><a href="#software">Software & Flujo</a></li>
+          <li><a href="#ventajas">Ventajas</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-right-actions">
+        <!-- Botón de Modo Administrador -->
+        <button class="nav-admin-btn" id="nav-admin-btn" onclick="openAdminAccess()" title="Acceso al Panel de Administrador">
+          <span id="nav-admin-text">👤 Admin</span>
+          <span id="admin-orders-badge" class="nav-admin-badge" style="display:none;">0</span>
+        </button>
+
+        <!-- Botón para Salir de Modo Admin (visible solo cuando esté logueado) -->
+        <button class="nav-logout-btn" id="nav-admin-logout-btn" onclick="adminLogout()" title="Cerrar sesión de Administrador">
+          🚪 Salir Admin
+        </button>
+
+        <a href="#calculadora" class="nav-cta-btn">Cotizar / Pedir →</a>
+        <button class="mobile-menu-btn" onclick="alert('Usa los enlaces del menú para navegar')">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       Hero Section (Estilo Bambu Lab H2D: Oscuro, Elegante, Tecnológico)
+       ========================================================================= -->
+  <section class="hero-section">
+    <div class="hero-container">
+      <div class="hero-content">
+        <div class="hero-tag">
+          <span>⚡ Fabricación 3D Rápida y de Alta Precisión</span>
+        </div>
+        <h1 class="hero-title">Impresión 3D Simple, Práctica y a tu Alcance</h1>
+        <p class="hero-subtitle">
+          Emprendimiento de fabricación aditiva para tus ideas cotidianas. Hacemos realidad objetos útiles, organizadores, soportes para celular, llaveros personalizados y repuestos resistentes con acabados profesionales.
+        </p>
+
+        <div class="hero-actions">
+          <a href="#catalogo" class="btn-primary">Explorar Catálogo</a>
+          <a href="#calculadora" class="btn-secondary">Calcular Cotización</a>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-item">
+            <h4>100%</h4>
+            <p>Personalizable</p>
+          </div>
+          <div class="stat-item">
+            <h4>24-48h</h4>
+            <p>Entrega Rápida</p>
+          </div>
+          <div class="stat-item">
+            <h4>FDM</h4>
+            <p>Alta Resolución</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta visual de demostración tecnológica -->
+      <div class="hero-card-preview">
+        <span class="preview-badge-top">● Sistema Activo</span>
+        <div class="printer-visual">
+          <svg viewBox="0 0 240 240" class="printer-graphic-svg">
+            <defs>
+              <linearGradient id="metal-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#334155"/>
+                <stop offset="100%" stop-color="#0f172a"/>
+              </linearGradient>
+              <linearGradient id="accent-laser" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#00ae42"/>
+                <stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+            <rect x="40" y="30" width="16" height="170" rx="4" fill="url(#metal-grad)"/>
+            <rect x="184" y="30" width="16" height="170" rx="4" fill="url(#metal-grad)"/>
+            <rect x="40" y="30" width="160" height="14" rx="3" fill="#1e293b"/>
+            <rect x="25" y="195" width="190" height="20" rx="6" fill="#0f172a" stroke="#334155"/>
+            <rect x="58" y="170" width="124" height="10" rx="2" fill="#475569"/>
+            <rect x="62" y="167" width="116" height="4" fill="#64748b"/>
+            <rect x="48" y="105" width="144" height="10" rx="2" fill="#64748b"/>
+            <rect x="105" y="90" width="30" height="32" rx="4" fill="#0284c7"/>
+            <circle cx="120" cy="104" r="6" fill="#0f172a"/>
+            <polygon points="116,122 124,122 120,132" fill="#f59e0b"/>
+            <line x1="120" y1="132" x2="120" y2="167" stroke="url(#accent-laser)" stroke-width="2.5" stroke-dasharray="2 2"/>
+            <rect x="100" y="152" width="40" height="15" rx="3" fill="#00ae42"/>
+            <rect x="108" y="142" width="24" height="10" rx="2" fill="#22c55e"/>
+            <ellipse cx="120" cy="22" rx="22" ry="8" fill="#3b82f6"/>
+            <rect x="98" y="16" width="44" height="8" fill="#1d4ed8"/>
+            <path d="M 120 22 Q 100 50 115 90" fill="none" stroke="#3b82f6" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="preview-info">
+          <h3>Bambu Lab A1 Mini</h3>
+          <p>Impresión de alta velocidad con calibración automática y capas ultra uniformes.</p>
+          <div class="preview-pills">
+            <span class="preview-pill">🚀 Hasta 500 mm/s</span>
+            <span class="preview-pill">🔇 Modo Silencioso</span>
+            <span class="preview-pill">🎯 Precisión de 0.08 mm</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Banners Rápidos (Estilo Bambu Lab: Materiales & Guía)
+       ========================================================================= -->
+  <section class="quick-banners" id="materiales">
+    <div class="banners-grid">
+      <div class="quick-card">
+        <div class="quick-card-icon">🧵</div>
+        <div class="quick-card-content">
+          <h4>Guía de Materiales y Colores</h4>
+          <p>Ofrecemos <strong>PLA Premium</strong> (ideal para detalles finos y decorativos), <strong>PETG</strong> (resistente a impactos y solidez mecánica) y <strong>TPU</strong> (flexible tipo goma).</p>
+          <span class="quick-card-link">Explorar filamentos disponibles →</span>
+        </div>
+      </div>
+
+      <div class="quick-card">
+        <div class="quick-card-icon">📦</div>
+        <div class="quick-card-content">
+          <h4>¿Tienes un Modelo Propio (.STL)?</h4>
+          <p>Envíanos tu archivo 3D o el enlace de Thingiverse, Printables o MakerWorld. Lo laminamos y te enviamos la cotización de inmediato.</p>
+          <a href="#calculadora" class="quick-card-link">Cotizar archivo personalizado →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Catálogo de Objetos Simples (Cuadrícula de Productos Bambu)
+       ========================================================================= -->
+  <section class="section catalog-section" id="catalogo">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-subtitle">Catálogo de Piezas Prácticas</span>
+        <h2 class="section-title">Objetos Simples para el Día a Día</h2>
+        <p class="section-desc" style="margin: 0.5rem auto 0;">
+          Piezas probadas, útiles y de bajo costo listas para imprimir en tu color preferido.
+        </p>
+      </div>
+
+      <!-- Filtros de categoría -->
+      <div class="filter-bar">
+        <button class="filter-btn active" data-filter="todos">Todos los Objetos</button>
+        <button class="filter-btn" data-filter="hogar">Hogar & Deco</button>
+        <button class="filter-btn" data-filter="gadgets">Accesorios & Móviles</button>
+        <button class="filter-btn" data-filter="oficina">Oficina & Organización</button>
+        <button class="filter-btn" data-filter="repuestos">Repuestos & Utilidad</button>
+      </div>
+
+      <!-- Contenedor dinámico de productos (Renderizado por app.js) -->
+      <div class="products-grid" id="products-container"></div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Equipamiento y Tecnología 3D (Renderizado Dinámico desde LocalStorage)
+       ========================================================================= -->
+  <section class="section tech-section" id="tecnologia">
+    <div class="section-container">
+      <div class="section-header left-aligned">
+        <div>
+          <span class="section-subtitle">Nuestras Máquinas</span>
+          <h2 class="section-title">Equipos de Impresión 3D Confiables</h2>
+          <p class="section-desc" style="color: var(--text-light-muted);">
+            Trabajamos con impresoras modernas de alta velocidad que garantizan tolerancias exactas y superficies suaves sin imperfecciones.
+          </p>
+        </div>
+        <a href="#calculadora" class="btn-primary">Cotizar Proyecto</a>
+      </div>
+
+      <!-- Contenedor dinámico de impresoras -->
+      <div class="printers-grid" id="printers-container"></div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Ecosistema de Software y Flujo Digital (Estilo Captura 3 de Bambu)
+       ========================================================================= -->
+  <section class="section software-section" id="software">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-subtitle">Flujo Digital Directo</span>
+        <h2 class="section-title">De la Idea al Objeto en 3 Pasos</h2>
+        <p class="section-desc" style="margin: 0.5rem auto 0;">
+          Un proceso optimizado con software de última generación para entregarte piezas precisas en el menor tiempo posible.
+        </p>
+      </div>
+
+      <div class="software-grid">
+        <!-- Software 1: Modelado -->
+        <div class="software-card">
+          <div class="software-screen">
+            <div class="mockup-ui">
+              <div class="mockup-header">
+                <div class="mockup-dot"></div>
+                <div class="mockup-dot"></div>
+                <div class="mockup-dot"></div>
+              </div>
+              <div class="mockup-content">
+                <span>[ CAD / Tinkercad / Fusion ]<br>📐 Diseño & Modelado 3D</span>
+              </div>
+            </div>
+          </div>
+          <div class="software-info">
+            <h4>1. Selección o Modelado</h4>
+            <p>Elige una pieza de nuestro catálogo o envíanos un diseño 3D propio en formato .STL, .STEP o enlace de repositorios web.</p>
+          </div>
+        </div>
+
+        <!-- Software 2: Laminado -->
+        <div class="software-card">
+          <div class="software-screen">
+            <div class="mockup-ui">
+              <div class="mockup-header">
+                <div class="mockup-dot"></div>
+                <div class="mockup-dot"></div>
+                <div class="mockup-dot"></div>
+              </div>
+              <div class="mockup-content" style="color: #4ade80;">
+                <span>[ Bambu Studio / Slicer ]<br>⚡ Optimización de Relleno & Capas</span>
+              </div>
+            </div>
+          </div>
+          <div class="software-info">
+            <h4>2. Laminación de Precisión</h4>
+            <p>Configuramos alturas de capa desde 0.12 mm, densidad de relleno idónea y soportes inteligentes para una resistencia óptima.</p>
+          </div>
+        </div>
+
+        <!-- Software 3: Monitoreo -->
+        <div class="software-card">
+          <div class="software-screen">
+            <div class="mockup-ui">
+              <div class="mockup-header">
+                <div class="mockup-dot"></div>
+                <div class="mockup-dot"></div>
+                <div class="mockup-dot"></div>
+              </div>
+              <div class="mockup-content" style="color: #f472b6;">
+                <span>[ Monitoreo Bambu Handy ]<br>📱 Control de Calidad en Vivo</span>
+              </div>
+            </div>
+          </div>
+          <div class="software-info">
+            <h4>3. Impresión & Control de Calidad</h4>
+            <p>Impresión monitoreada con sensores de temperatura y cámara para garantizar que tu pieza salga limpia, sin rebabas y lista para usar.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Calculadora Interactiva de Cotización & Formulario de Pedido
+       ========================================================================= -->
+  <section class="section calc-section" id="calculadora">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-subtitle">Cotización Transparente y Pedidos</span>
+        <h2 class="section-title">Calcula y Solicita tu Impresión</h2>
+        <p class="section-desc" style="margin: 0.5rem auto 0;">
+          Selecciona el objeto, material y color. Ingresa tus datos para registrar el pedido y contactarte de inmediato por WhatsApp.
+        </p>
+      </div>
+
+      <div class="calc-card">
+        <!-- Formulario de Selección de Pieza y Datos de Cliente -->
+        <div class="calc-form">
+          <div class="form-group">
+            <label for="calc-product">Selecciona el Objeto Simple:</label>
+            <select id="calc-product" class="form-control">
+              <!-- Llenado dinámico por JS -->
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="calc-material">Tipo de Filamento:</label>
+            <select id="calc-material" class="form-control">
+              <option value="pla">PLA Premium (Acabado estético y alta definición)</option>
+              <option value="petg">PETG Resistente (Mayor durabilidad y resistencia mecánica)</option>
+              <option value="tpu">TPU Flexible (Goma elástica anti-impacto)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="calc-color">Color Preferido:</label>
+            <select id="calc-color" class="form-control">
+              <option value="Negro">Negro Mate</option>
+              <option value="Blanco">Blanco Puro</option>
+              <option value="Gris">Gris Espacial</option>
+              <option value="Azul">Azul Eléctrico</option>
+              <option value="Verde">Verde Bambú</option>
+              <option value="Rojo">Rojo Intenso</option>
+              <option value="Naranja">Naranja Neón</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="calc-qty">Cantidad de Unidades:</label>
+            <input type="number" id="calc-qty" class="form-control" value="1" min="1" max="100">
+          </div>
+
+          <!-- ===============================================================
+               Apartado de Información de la Persona que Quiere el Producto
+               =============================================================== -->
+          <div class="customer-info-box">
+            <div class="customer-info-title">👤 Datos de Contacto del Comprador</div>
+            <div class="customer-grid-inputs">
+              <div class="form-group">
+                <label for="cust-name">Nombre Completo: *</label>
+                <input type="text" id="cust-name" class="form-control" placeholder="Ej: Santiago Pérez" required>
+              </div>
+              <div class="form-group">
+                <label for="cust-phone">Teléfono / WhatsApp: *</label>
+                <input type="tel" id="cust-phone" class="form-control" placeholder="Ej: +52 55 1234 5678" required>
+              </div>
+            </div>
+            <div class="form-group" style="margin-top: 0.6rem;">
+              <label for="cust-email">Correo Electrónico (Opcional):</label>
+              <input type="email" id="cust-email" class="form-control" placeholder="tu.correo@ejemplo.com">
+            </div>
+            <div class="form-group" style="margin-top: 0.6rem;">
+              <label for="cust-notes">Notas / Personalización / Dirección:</label>
+              <textarea id="cust-notes" class="form-control" rows="2" placeholder="Ej: Grabar nombre 'SANTI' en el llavero, entrega en campus o domicilio..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen del Pedido y Envío -->
+        <div class="calc-results">
+          <div>
+            <h4 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-dark);">Resumen del Pedido</h4>
+            <div class="calc-result-row">
+              <span>Peso estimado:</span>
+              <strong id="calc-res-weight">45 g aprox.</strong>
+            </div>
+            <div class="calc-result-row">
+              <span>Material seleccionado:</span>
+              <strong id="calc-res-material">PLA Premium</strong>
+            </div>
+            <div class="calc-result-row">
+              <span>Tiempo de impresión:</span>
+              <strong id="calc-res-time">2 horas aprox.</strong>
+            </div>
+
+            <div class="spec-summary-box">
+              <h5>✨ Garantía de Fabricación:</h5>
+              <p>Tu solicitud se registra automáticamente en el sistema del administrador y se genera un mensaje listo para WhatsApp.</p>
+            </div>
+
+            <div class="calc-result-row total">
+              <span>Precio Estimado:</span>
+              <span class="price-val" id="calc-res-price">$3.50 USD</span>
+            </div>
+          </div>
+
+          <button class="btn-primary" onclick="submitCustomerOrder()" style="width: 100%; justify-content: center; margin-top: 1.25rem;">
+            📲 Confirmar y Enviar Solicitud por WhatsApp
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Sección de Ventajas de la Impresión 3D
+       ========================================================================= -->
+  <section class="benefits-section" id="ventajas">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-subtitle" style="color: #4ade80;">¿Por qué elegirnos?</span>
+        <h2 class="section-title" style="color: white;">Ventajas de Imprimir en 3D con Nosotros</h2>
+        <p class="section-desc" style="color: var(--text-light-muted); margin: 0.5rem auto 0;">
+          La fabricación digital te permite obtener piezas únicas sin los costos de moldes industriales.
+        </p>
+      </div>
+
+      <div class="benefits-grid">
+        <div class="benefit-card">
+          <div class="benefit-icon">🎯</div>
+          <h4>Personalización Total</h4>
+          <p>Podemos adaptar nombres, medidas y logotipos a cualquier pieza según lo que necesites.</p>
+        </div>
+
+        <div class="benefit-card">
+          <div class="benefit-icon">🚀</div>
+          <h4>Sin Mínimos de Compra</h4>
+          <p>Imprime desde 1 sola unidad sin recargos exagerados. Perfecto para prototipos o repuestos únicos.</p>
+        </div>
+
+        <div class="benefit-card">
+          <div class="benefit-icon">⏱️</div>
+          <h4>Entregas en 24 a 48 Horas</h4>
+          <p>Producción ágil gracias a máquinas de alta velocidad y flujo de trabajo continuo.</p>
+        </div>
+
+        <div class="benefit-card">
+          <div class="benefit-icon">🛠️</div>
+          <h4>Asesoría Directa</h4>
+          <p>Te guiamos para elegir la mejor orientación, material y grosor para que tu pieza no se rompa.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       Modal de Detalle de Producto
+       ========================================================================= -->
+  <div class="modal-overlay" id="product-modal">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h4 style="font-weight: 700; color: #0f172a;">Detalle del Producto</h4>
+        <button class="modal-close-btn" onclick="closeProductModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body-content">
+        <!-- Inyectado por JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 1: Login de Administrador
+       ========================================================================= -->
+  <div class="modal-overlay" id="admin-login-modal">
+    <div class="modal-window" style="max-width: 440px;">
+      <div class="modal-header">
+        <h4 style="font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+          <span>🔒</span> Acceso de Administrador
+        </h4>
+        <button class="modal-close-btn" onclick="closeAdminLoginModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.88rem; color: #64748b; margin-bottom: 1.25rem;">
+          Ingresa con tu clave de administrador para gestionar productos, agregar impresoras y revisar las solicitudes de los clientes.
+        </p>
+
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label for="admin-password-input">Contraseña de Administrador:</label>
+          <input type="password" id="admin-password-input" class="form-control" placeholder="Introduce tu contraseña" onkeydown="if(event.key==='Enter') handleAdminLogin()">
+        </div>
+
+        <button class="btn-primary" onclick="handleAdminLogin()" style="width: 100%; justify-content: center; padding: 0.7rem;">
+          Ingresar al Panel de Control →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: Panel de Administrador Completo (Dashboard)
+       ========================================================================= -->
+  <div class="modal-overlay" id="admin-dashboard-modal">
+    <div class="modal-window large-dashboard">
+      <!-- Cabecera del Dashboard -->
+      <div class="modal-header" style="background: #0f172a; color: white;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="background: var(--accent-green); width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1rem;">⚙️</span>
+          <div>
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: white;">Panel de Control PrintLab 3D</h3>
+            <span style="font-size: 0.75rem; color: #94a3b8;">Gestión de Productos, Impresoras y Solicitudes de Clientes</span>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <button onclick="adminLogout()" class="action-btn action-btn-danger" style="padding: 0.4rem 0.8rem;">
+            🔒 Cerrar Sesión
+          </button>
+          <button class="modal-close-btn" onclick="closeAdminDashboard()" style="color: #94a3b8;">✕</button>
+        </div>
+      </div>
+
+      <!-- Barra de Pestañas de Navegación -->
+      <div class="admin-tabs-nav">
+        <button class="admin-tab-btn active" data-tab="orders" onclick="switchAdminTab('orders')">
+          📥 Solicitudes de Clientes
+          <span id="admin-tab-orders-badge" class="tab-badge" style="display:none;">0</span>
+        </button>
+        <button class="admin-tab-btn" data-tab="products" onclick="switchAdminTab('products')">
+          📦 Catálogo de Productos
+        </button>
+        <button class="admin-tab-btn" data-tab="printers" onclick="switchAdminTab('printers')">
+          🖨️ Equipos e Impresoras
+        </button>
+        <button class="admin-tab-btn" data-tab="settings" onclick="switchAdminTab('settings')">
+          ⚙️ Configuración & Seguridad
+        </button>
+      </div>
+
+      <!-- PESTAÑA 1: SOLICITUDES DE CLIENTES -->
+      <div class="admin-tab-content active" id="tab-content-orders">
+        <div class="admin-section-header">
+          <div>
+            <h4 class="admin-section-title">Bandeja de Solicitudes Recibidas</h4>
+            <p style="font-size: 0.82rem; color: #64748b;">Pedidos y cotizaciones enviadas por los clientes desde la página web.</p>
+          </div>
+          <button onclick="renderAdminOrders()" class="action-btn action-btn-secondary">🔄 Actualizar Lista</button>
+        </div>
+
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Folio / Fecha</th>
+                <th>Cliente & Contacto</th>
+                <th>Pieza Solicitada</th>
+                <th>Total Est.</th>
+                <th>Estado</th>
+                <th>Notas / Entrega</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="admin-orders-table-body">
+              <!-- Renderizado por app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 2: GESTIÓN DE PRODUCTOS -->
+      <div class="admin-tab-content" id="tab-content-products">
+        <div class="admin-section-header">
+          <div>
+            <h4 class="admin-section-title">Catálogo de Productos</h4>
+            <p style="font-size: 0.82rem; color: #64748b;">Agrega nuevos objetos para que aparezcan en el catálogo público y en la calculadora.</p>
+          </div>
+        </div>
+
+        <!-- Formulario para agregar producto -->
+        <div class="admin-form-card">
+          <h5 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: #0f172a;">➕ Agregar Nuevo Objeto al Catálogo:</h5>
+          <div class="admin-form-grid">
+            <div class="form-group">
+              <label>Nombre del Producto: *</label>
+              <input type="text" id="new-prod-name" class="form-control" placeholder="Ej: Lámpara Lunar 3D">
+            </div>
+            <div class="form-group">
+              <label>Categoría: *</label>
+              <select id="new-prod-category" class="form-control">
+                <option value="hogar">Hogar & Deco</option>
+                <option value="gadgets">Accesorios & Móviles</option>
+                <option value="oficina">Oficina & Organización</option>
+                <option value="repuestos">Repuestos & Utilidad</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Precio Base (USD): *</label>
+              <input type="number" id="new-prod-price" class="form-control" placeholder="3.50" step="0.25">
+            </div>
+            <div class="form-group">
+              <label>Peso de Material (Gramos): *</label>
+              <input type="number" id="new-prod-weight" class="form-control" placeholder="40">
+            </div>
+            <div class="form-group">
+              <label>Tiempo Estimado de Impresión: *</label>
+              <input type="text" id="new-prod-time" class="form-control" placeholder="1h 30m">
+            </div>
+            <div class="form-group">
+              <label>Dimensiones:</label>
+              <input type="text" id="new-prod-dimensions" class="form-control" placeholder="10 x 10 x 8 cm">
+            </div>
+          </div>
+          <div class="admin-form-grid-2" style="margin-top: 0.75rem;">
+            <div class="form-group">
+              <label>Descripción Comercial:</label>
+              <textarea id="new-prod-desc" class="form-control" rows="2" placeholder="Breve descripción que verá el comprador..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Especificaciones Técnicas / Fabricación:</label>
+              <textarea id="new-prod-specs" class="form-control" rows="2" placeholder="Detalles de resistencia, perímetros o relleno..."></textarea>
+            </div>
+          </div>
+          <div style="text-align: right; margin-top: 1rem;">
+            <button class="btn-primary" onclick="addNewProduct()" style="padding: 0.55rem 1.25rem;">
+              Guardar Objeto en el Catálogo
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla de Productos Actuales -->
+        <h5 style="font-size: 0.95rem; font-weight: 700; margin: 1.5rem 0 0.5rem; color: #0f172a;">Productos Activos en el Catálogo:</h5>
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Producto & Dimensiones</th>
+                <th>Categoría</th>
+                <th>Precio Base</th>
+                <th>Peso</th>
+                <th>Tiempo</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="admin-products-table-body">
+              <!-- Renderizado por app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 3: GESTIÓN DE IMPRESORAS -->
+      <div class="admin-tab-content" id="tab-content-printers">
+        <div class="admin-section-header">
+          <div>
+            <h4 class="admin-section-title">Equipamiento e Impresoras 3D</h4>
+            <p style="font-size: 0.82rem; color: #64748b;">Agrega tus máquinas de impresión para que los clientes conozcan tu flota tecnológica.</p>
+          </div>
+        </div>
+
+        <!-- Formulario para agregar impresora -->
+        <div class="admin-form-card">
+          <h5 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: #0f172a;">➕ Agregar Nueva Impresora o Equipo:</h5>
+          <div class="admin-form-grid">
+            <div class="form-group">
+              <label>Modelo de Impresora: *</label>
+              <input type="text" id="new-printer-name" class="form-control" placeholder="Ej: Bambu Lab P1S">
+            </div>
+            <div class="form-group">
+              <label>Subtítulo / Tagline:</label>
+              <input type="text" id="new-printer-tagline" class="form-control" placeholder="Ej: Cerrada para filamentos técnicos">
+            </div>
+            <div class="form-group">
+              <label>Volumen de Construcción:</label>
+              <input type="text" id="new-printer-volume" class="form-control" placeholder="256 × 256 × 256 mm">
+            </div>
+          </div>
+          <div class="admin-form-grid-2" style="margin-top: 0.75rem;">
+            <div class="form-group">
+              <label>Características Clave (una por línea):</label>
+              <textarea id="new-printer-features" class="form-control" rows="3" placeholder="Velocidad hasta 500 mm/s&#10;Cámara cerrada para ABS y Nylon&#10;Filtro de carbón activo"></textarea>
+            </div>
+            <div class="form-group">
+              <label>Uso Recomendado:</label>
+              <textarea id="new-printer-usage" class="form-control" rows="3" placeholder="Piezas de alta temperatura, prototipos mecánicos y producción en serie."></textarea>
+            </div>
+          </div>
+          <div style="text-align: right; margin-top: 1rem;">
+            <button class="btn-primary" onclick="addNewPrinter()" style="padding: 0.55rem 1.25rem;">
+              Guardar Impresora en el Sistema
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla de Impresoras -->
+        <h5 style="font-size: 0.95rem; font-weight: 700; margin: 1.5rem 0 0.5rem; color: #0f172a;">Impresoras Activas:</h5>
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Impresora</th>
+                <th>Descripción</th>
+                <th>Volumen</th>
+                <th>Características</th>
+                <th>Uso Principal</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="admin-printers-table-body">
+              <!-- Renderizado por app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 4: CONFIGURACIÓN & SEGURIDAD -->
+      <div class="admin-tab-content" id="tab-content-settings">
+        <div class="admin-section-header">
+          <div>
+            <h4 class="admin-section-title">Configuración de Seguridad</h4>
+            <p style="font-size: 0.82rem; color: #64748b;">Administra tu clave de acceso al panel de control.</p>
+          </div>
+        </div>
+
+        <div style="max-width: 520px; display: flex; flex-direction: column; gap: 1.5rem;">
+          <div class="admin-form-card">
+            <h5 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: #0f172a;">🔑 Cambiar Contraseña de Administrador</h5>
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label>Nueva Contraseña:</label>
+              <input type="password" id="new-admin-pass" class="form-control" placeholder="Mínimo 4 caracteres">
+            </div>
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label>Confirmar Nueva Contraseña:</label>
+              <input type="password" id="confirm-admin-pass" class="form-control" placeholder="Repite la contraseña">
+            </div>
+            <button class="btn-primary" onclick="changeAdminPassword()" style="padding: 0.55rem 1.2rem;">
+              Actualizar Contraseña
+            </button>
+          </div>
+
+          <div class="admin-form-card" style="border-color: #fecaca; background: #fff5f5;">
+            <h5 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem; color: #991b1b;">⚠️ Restablecer Datos de Demostración</h5>
+            <p style="font-size: 0.8rem; color: #7f1d1d; margin-bottom: 1rem;">
+              Si deseas reiniciar el catálogo de productos y máquinas a sus valores originales por defecto, haz clic en este botón (tus pedidos no se borrarán).
+            </p>
+            <button class="action-btn action-btn-danger" onclick="resetToFactoryDefaults()" style="padding: 0.55rem 1rem;">
+              Restablecer Catálogo por Defecto
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación Flotante (Toast) -->
+  <div id="toast-notification" class="toast-msg"></div>
+
+  <!-- =========================================================================
+       Pie de Página (Footer Estilo Bambu Lab)
+       ========================================================================= -->
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <a href="#" class="brand-logo" style="margin-bottom: 0.5rem;">
+          <div class="brand-icon">⚡</div>
+          <span>PrintLab<span style="color: var(--accent-green);">3D</span></span>
+        </a>
+        <p>
+          Emprendimiento de servicio e impresión 3D rápida para objetos cotidianos, accesorios y repuestos funcionales.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h5>Navegación</h5>
+        <ul>
+          <li><a href="#catalogo">Catálogo de Piezas</a></li>
+          <li><a href="#materiales">Materiales & Colores</a></li>
+          <li><a href="#tecnologia">Impresoras 3D</a></li>
+          <li><a href="#calculadora">Calculadora de Precios</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h5>Categorías</h5>
+        <ul>
+          <li><a href="#catalogo">Hogar & Decoración</a></li>
+          <li><a href="#catalogo">Accesorios para Móvil</a></li>
+          <li><a href="#catalogo">Organización de Oficina</a></li>
+          <li><a href="#catalogo">Repuestos a Medida</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h5>Contacto & Soporte</h5>
+        <ul>
+          <li><a href="https://wa.me/593960582877" target="_blank" style="color: #25d366; font-weight: 600;">💬 WhatsApp: 0960582877</a></li>
+          <li><a href="javascript:openAdminAccess()">Acceso Modo Admin</a></li>
+          <li><a href="#calculadora">Calculadora de Pedidos</a></li>
+          <li><a href="#">Términos del Servicio</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>© 2026 PrintLab 3D - Emprendimiento de Impresión 3D. Diseño inspirado en la interfaz tecnológica de Bambu Lab.</p>
+      <p>Fabricación Digital Rápida y Accesible</p>
+    </div>
+  </footer>
+
+  <!-- Botón Flotante Directo a WhatsApp -->
+  <a href="https://wa.me/593960582877?text=%C2%A1Hola!%20Me%20gustar%C3%ADa%20hacer%20una%20consulta%20sobre%20impresi%C3%B3n%203D." target="_blank" class="floating-whatsapp-btn" title="Escríbenos por WhatsApp al 0960582877">
+    <span style="font-size: 1.25rem;">💬</span>
+    <span>WhatsApp (0960582877)</span>
+  </a>
+
+  <script src="app.js"></script>
+</body>
+</html>

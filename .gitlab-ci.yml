@@ -1,0 +1,110 @@
+# ==============================================================================
+# Pipeline CI/CD para PrintLab 3D (GitLab CI)
+# Cumple con el Bloque 5 de DevOps: build, test, package y deploy
+# ==============================================================================
+
+stages:
+  - build
+  - test
+  - package
+  - deploy
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+  BACKEND_IMAGE: $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA
+  FRONTEND_IMAGE: $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA
+
+# ------------------------------------------------------------------------------
+# ETAPA 1: BUILD
+# ------------------------------------------------------------------------------
+build-backend:
+  stage: build
+  image: maven:3.9.6-eclipse-temurin-21-alpine
+  script:
+    - echo "===> Compilando Backend Spring Boot 3 con Maven..."
+    - cd backend
+    - mvn clean compile -DskipTests
+  artifacts:
+    paths:
+      - backend/target/
+    expire_in: 1 hour
+
+build-frontend:
+  stage: build
+  image: node:20-alpine
+  script:
+    - echo "===> Compilando Frontend React + Vite + Tailwind..."
+    - cd frontend
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 hour
+
+# ------------------------------------------------------------------------------
+# ETAPA 2: TEST (Pruebas Unitarias y de Integración con JUnit y Mockito)
+# ------------------------------------------------------------------------------
+test-backend:
+  stage: test
+  image: maven:3.9.6-eclipse-temurin-21-alpine
+  script:
+    - echo "===> Ejecutando Suite de Pruebas Unitarias e Integración (JUnit 5 + Mockito)..."
+    - cd backend
+    - mvn test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend/target/surefire-reports/*.xml
+    paths:
+      - backend/target/surefire-reports/
+    expire_in: 1 week
+
+# ------------------------------------------------------------------------------
+# ETAPA 3: PACKAGE (Construcción de Imágenes Docker y Publicación en Registry)
+# ------------------------------------------------------------------------------
+package-docker:
+  stage: package
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - echo "===> Construyendo imagen Docker del Backend..."
+    - docker build -t $BACKEND_IMAGE -t $CI_REGISTRY_IMAGE/backend:latest ./backend
+    - docker push $BACKEND_IMAGE
+    - docker push $CI_REGISTRY_IMAGE/backend:latest
+
+    - echo "===> Construyendo imagen Docker del Frontend..."
+    - docker build -t $FRONTEND_IMAGE -t $CI_REGISTRY_IMAGE/frontend:latest ./frontend
+    - docker push $FRONTEND_IMAGE
+    - docker push $CI_REGISTRY_IMAGE/frontend:latest
+  only:
+    - main
+    - develop
+
+# ------------------------------------------------------------------------------
+# ETAPA 4: DEPLOY (Despliegue Continuo en Servidor de Producción / VPS)
+# ------------------------------------------------------------------------------
+deploy-production:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk update && apk add --no-cache openssh-client
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config
+  script:
+    - echo "===> Conectando al servidor VPS de producción..."
+    - ssh $SERVER_USER@$SERVER_HOST "cd /opt/printlab-app && docker compose pull && docker compose up -d --remove-orphans"
+    - echo "===> Despliegue completado con éxito. Aplicación activa en producción."
+  environment:
+    name: production
+    url: https://printlab.upec.edu.ec
+  only:
+    - main

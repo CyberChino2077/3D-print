@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # --------------------------------------------------------------------------
+  # 1. Base de Datos Relacional: PostgreSQL 16
+  # --------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: printlab-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: printlab_db
+      POSTGRES_USER: printlab_user
+      POSTGRES_PASSWORD: printlab_password_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - printlab-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U printlab_user -d printlab_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --------------------------------------------------------------------------
+  # 2. Servidor de Caché en Memoria: Redis 7
+  # --------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: printlab-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - printlab-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --------------------------------------------------------------------------
+  # 3. Backend: Spring Boot 3 API REST (Java 21)
+  # --------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: printlab-backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/printlab_db
+      SPRING_DATASOURCE_USERNAME: printlab_user
+      SPRING_DATASOURCE_PASSWORD: printlab_password_2026
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      JWT_SECRET: c2VjdXJlX2p3dF9wcmludGxhYl8zZF91cGVjX3NlY3JldF9rZXlfMjAyNg==
+      CORS_ALLOWED_ORIGINS: http://localhost,http://localhost:3000,http://localhost:80
+    ports:
+      - "8080:8080"
+    networks:
+      - printlab-network
+
+  # --------------------------------------------------------------------------
+  # 4. Frontend: React + Tailwind CSS (Servido con Nginx)
+  # --------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: printlab-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "3000:80"
+    networks:
+      - printlab-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  printlab-network:
+    driver: bridge
