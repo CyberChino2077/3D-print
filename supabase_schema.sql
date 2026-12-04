@@ -65,9 +65,15 @@ CREATE INDEX IF NOT EXISTS idx_solicitudes_created_at ON public.solicitudes(crea
 CREATE INDEX IF NOT EXISTS idx_solicitudes_status ON public.solicitudes(status);
 
 -- ==============================================================================
--- Seguridad RLS (Row Level Security)
--- Habilita acceso público controlado con la anon key para el sitio web
+-- Seguridad RLS (Row Level Security) y Permisos de Rol
+-- Habilita acceso público controlado con la anon/publishable key para el sitio web
 -- ==============================================================================
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT ALL ON TABLE public.productos TO anon, authenticated;
+GRANT ALL ON TABLE public.impresoras TO anon, authenticated;
+GRANT ALL ON TABLE public.solicitudes TO anon, authenticated;
+GRANT ALL ON TABLE public.configuracion TO anon, authenticated;
+
 ALTER TABLE public.productos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.impresoras ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.solicitudes ENABLE ROW LEVEL SECURITY;
