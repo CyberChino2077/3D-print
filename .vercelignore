@@ -1,0 +1,6 @@
+backend/
+docker-compose.yml
+.gitlab-ci.yml
+subir_a_gitlab.bat
+supabase_schema.sql
+README.md
