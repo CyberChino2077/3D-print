@@ -1,0 +1,15 @@
+# Archivos temporales y backups
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+
+# Dependencias y builds locales
+node_modules/
+backend/target/
+frontend/node_modules/
+frontend/dist/
+
+# Variables locales sensibles
+.env
+.env.local

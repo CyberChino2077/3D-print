@@ -1518,3 +1518,28 @@ body {
   box-shadow: 0 6px 22px rgba(37, 211, 102, 0.6);
   color: white;
 }
+
+/* ==========================================================================
+   Indicador de Estado de Base de Datos (Supabase vs Local)
+   ========================================================================== */
+.db-status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.db-status-online {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.db-status-local {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}

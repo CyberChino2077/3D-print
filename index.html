@@ -486,7 +486,10 @@
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="background: var(--accent-green); width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1rem;">⚙️</span>
           <div>
-            <h3 style="font-size: 1.15rem; font-weight: 700; color: white;">Panel de Control PrintLab 3D</h3>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <h3 style="font-size: 1.15rem; font-weight: 700; color: white;">Panel de Control PrintLab 3D</h3>
+              <span id="db-connection-badge" class="db-status-badge db-status-local">🟡 Modo Local</span>
+            </div>
             <span style="font-size: 0.75rem; color: #94a3b8;">Gestión de Productos, Impresoras y Solicitudes de Clientes</span>
           </div>
         </div>
@@ -699,7 +702,30 @@
           </div>
         </div>
 
-        <div style="max-width: 520px; display: flex; flex-direction: column; gap: 1.5rem;">
+        <div style="max-width: 620px; display: flex; flex-direction: column; gap: 1.5rem;">
+          <div class="admin-form-card" style="border-color: #bbf7d0; background: #f0fdf4;">
+            <h5 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem; color: #166534;">🗄️ Base de Datos en la Nube (Supabase)</h5>
+            <p id="supabase-status-text" style="font-size: 0.8rem; color: #15803d; margin-bottom: 0.85rem;">
+              Conecta tu proyecto de Supabase para guardar productos, impresoras y pedidos en PostgreSQL en la nube.
+            </p>
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label>Supabase Project URL:</label>
+              <input type="url" id="sb-url-input" class="form-control" placeholder="https://xxxxxxxxxxxx.supabase.co">
+            </div>
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label>Supabase Anon Public Key:</label>
+              <input type="text" id="sb-key-input" class="form-control" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <button class="btn-primary" onclick="saveSupabaseSettings()" style="padding: 0.55rem 1.2rem;">
+                Conectar y Probar Supabase
+              </button>
+              <button class="action-btn action-btn-secondary" onclick="clearSupabaseOverride()" style="padding: 0.55rem 1rem;">
+                Usar Archivo supabase-config.js
+              </button>
+            </div>
+          </div>
+
           <div class="admin-form-card">
             <h5 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: #0f172a;">🔑 Cambiar Contraseña de Administrador</h5>
             <div class="form-group" style="margin-bottom: 0.75rem;">
@@ -790,6 +816,9 @@
     <span>WhatsApp (0960582877)</span>
   </a>
 
+  <!-- SDK Oficial de Supabase v2 + Configuración + Lógica de la App -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

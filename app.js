@@ -1,8 +1,8 @@
 // ==========================================================================
-// PrintLab 3D - Lógica Completa (Catálogo, Calculadora, Pedidos y Modo Admin)
+// PrintLab 3D - Lógica Completa con Persistencia en Supabase + Respaldo Local
 // ==========================================================================
 
-// Productos por defecto (Semilla inicial)
+// Productos por defecto (Semilla inicial / Respaldo local)
 const DEFAULT_PRODUCTS = [
   {
     id: "maceta-auto",
@@ -96,7 +96,7 @@ const DEFAULT_PRODUCTS = [
   }
 ];
 
-// Impresoras por defecto (Semilla inicial)
+// Impresoras por defecto (Semilla inicial / Respaldo local)
 const DEFAULT_PRINTERS = [
   {
     id: "printer-a1mini",
@@ -136,13 +136,12 @@ const DEFAULT_PRINTERS = [
   }
 ];
 
-// Solicitud de demostración inicial para que el admin vea la interfaz
 const DEMO_ORDERS = [
   {
     id: "PL-1001",
     date: new Date().toLocaleDateString("es-ES") + " " + new Date().toLocaleTimeString("es-ES", {hour: '2-digit', minute:'2-digit'}),
     customerName: "Carlos Méndez",
-    customerPhone: "+52 55 4123 8900",
+    customerPhone: "+593 99 123 4567",
     customerEmail: "carlos.mendez@example.com",
     customerNotes: "Por favor en color negro mate con nombre 'CARLOS' grabado.",
     productName: "Soporte Plegable para Móvil y Tablet",
@@ -155,16 +154,195 @@ const DEMO_ORDERS = [
 ];
 
 // ==========================================================================
-// Servicios de Almacenamiento Local (LocalStorage)
+// Estado en Memoria y Cliente de Supabase
 // ==========================================================================
-const Storage = {
+let supabaseClient = null;
+let isSupabaseConnected = false;
+let realtimeChannel = null;
+
+let state = {
+  products: [],
+  printers: [],
+  orders: [],
+  adminPassword: "admin123",
+  currentFilter: "todos"
+};
+
+function escapeHtml(value) {
+  if (value === null || value === undefined) return "";
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Obtener configuración activa (archivo supabase-config.js o respaldo local en navegador)
+function getActiveSupabaseConfig() {
+  const overrideUrl = localStorage.getItem("printlab_sb_url");
+  const overrideKey = localStorage.getItem("printlab_sb_key");
+
+  if (overrideUrl && overrideKey) {
+    return { url: overrideUrl.trim(), anonKey: overrideKey.trim(), source: "panel" };
+  }
+
+  const fileCfg = window.SUPABASE_CONFIG || {};
+  const url = (fileCfg.url || "").trim();
+  const anonKey = (fileCfg.anonKey || "").trim();
+
+  const isValid =
+    url.startsWith("https://") &&
+    !url.includes("PEGA_AQUI") &&
+    anonKey.length > 20 &&
+    !anonKey.includes("PEGA_AQUI");
+
+  return isValid ? { url, anonKey, source: "archivo" } : null;
+}
+
+function initSupabaseClient() {
+  const cfg = getActiveSupabaseConfig();
+  if (cfg && window.supabase && typeof window.supabase.createClient === "function") {
+    try {
+      supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+      return cfg;
+    } catch (e) {
+      console.error("Error inicializando Supabase:", e);
+      supabaseClient = null;
+    }
+  } else {
+    supabaseClient = null;
+  }
+  return null;
+}
+
+function updateDbStatusUI(connected, details = "") {
+  isSupabaseConnected = connected;
+  const badge = document.getElementById("db-connection-badge");
+  const statusText = document.getElementById("supabase-status-text");
+
+  if (badge) {
+    if (connected) {
+      badge.className = "db-status-badge db-status-online";
+      badge.textContent = "🟢 Supabase Conectado";
+    } else {
+      badge.className = "db-status-badge db-status-local";
+      badge.textContent = "🟡 Modo Local";
+    }
+  }
+
+  if (statusText) {
+    if (connected) {
+      statusText.innerHTML = `✅ <strong>Conectado a Supabase PostgreSQL.</strong> Todos los cambios en productos, impresoras, pedidos y clave admin se guardan en tu base de datos en la nube. ${details}`;
+      statusText.style.color = "#15803d";
+    } else {
+      statusText.innerHTML = `⚠️ <strong>Modo Local activo (sin conexión a la nube).</strong> Ejecuta <code>supabase_schema.sql</code> en Supabase y pega tu URL y Anon Key aquí o en <code>supabase-config.js</code>.`;
+      statusText.style.color = "#92400e";
+    }
+  }
+}
+
+// ==========================================================================
+// Mapeo de Datos JS <-> Supabase
+// ==========================================================================
+function mapProductFromDb(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    badge: row.badge || row.category.toUpperCase(),
+    badgeColor: row.badge_color || "#00ae42",
+    weight: Number(row.weight) || 30,
+    time: row.time || "1h 00m",
+    priceBase: Number(row.price_base) || 2.50,
+    desc: row.description || "",
+    iconColor: row.icon_color || "#00ae42",
+    shape: row.shape || "default",
+    dimensions: row.dimensions || "A convenir",
+    specs: row.specs || ""
+  };
+}
+
+function mapProductToDb(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    badge: p.badge,
+    badge_color: p.badgeColor,
+    weight: p.weight,
+    time: p.time,
+    price_base: p.priceBase,
+    description: p.desc,
+    icon_color: p.iconColor,
+    shape: p.shape,
+    dimensions: p.dimensions,
+    specs: p.specs
+  };
+}
+
+function mapPrinterFromDb(row) {
+  let features = [];
+  if (Array.isArray(row.features)) {
+    features = row.features;
+  } else if (typeof row.features === "string") {
+    try { features = JSON.parse(row.features); } catch { features = [row.features]; }
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    tagline: row.tagline || "",
+    volume: row.volume || "",
+    features,
+    usage: row.usage || ""
+  };
+}
+
+function mapOrderFromDb(row) {
+  return {
+    id: row.id,
+    date: row.date,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    customerEmail: row.customer_email || "No especificado",
+    customerNotes: row.customer_notes || "Sin notas adicionales",
+    productName: row.product_name,
+    material: row.material,
+    color: row.color,
+    qty: Number(row.qty) || 1,
+    totalPrice: row.total_price,
+    status: row.status || "Pendiente"
+  };
+}
+
+function mapOrderToDb(o) {
+  return {
+    id: o.id,
+    date: o.date,
+    customer_name: o.customerName,
+    customer_phone: o.customerPhone,
+    customer_email: o.customerEmail,
+    customer_notes: o.customerNotes,
+    product_name: o.productName,
+    material: o.material,
+    color: o.color,
+    qty: Number(o.qty) || 1,
+    total_price: o.totalPrice,
+    status: o.status
+  };
+}
+
+// ==========================================================================
+// Capa de Persistencia Unificada (DataStore: Supabase + LocalStorage Fallback)
+// ==========================================================================
+const LocalStore = {
   getProducts() {
     const data = localStorage.getItem("printlab_products");
     if (!data) {
       localStorage.setItem("printlab_products", JSON.stringify(DEFAULT_PRODUCTS));
-      return DEFAULT_PRODUCTS;
+      return [...DEFAULT_PRODUCTS];
     }
-    try { return JSON.parse(data); } catch(e) { return DEFAULT_PRODUCTS; }
+    try { return JSON.parse(data); } catch { return [...DEFAULT_PRODUCTS]; }
   },
   saveProducts(products) {
     localStorage.setItem("printlab_products", JSON.stringify(products));
@@ -173,9 +351,9 @@ const Storage = {
     const data = localStorage.getItem("printlab_printers");
     if (!data) {
       localStorage.setItem("printlab_printers", JSON.stringify(DEFAULT_PRINTERS));
-      return DEFAULT_PRINTERS;
+      return [...DEFAULT_PRINTERS];
     }
-    try { return JSON.parse(data); } catch(e) { return DEFAULT_PRINTERS; }
+    try { return JSON.parse(data); } catch { return [...DEFAULT_PRINTERS]; }
   },
   savePrinters(printers) {
     localStorage.setItem("printlab_printers", JSON.stringify(printers));
@@ -184,40 +362,223 @@ const Storage = {
     const data = localStorage.getItem("printlab_orders");
     if (!data) {
       localStorage.setItem("printlab_orders", JSON.stringify(DEMO_ORDERS));
-      return DEMO_ORDERS;
+      return [...DEMO_ORDERS];
     }
-    try { return JSON.parse(data); } catch(e) { return []; }
+    try { return JSON.parse(data); } catch { return []; }
   },
   saveOrders(orders) {
     localStorage.setItem("printlab_orders", JSON.stringify(orders));
   },
-  addOrder(order) {
-    const orders = this.getOrders();
-    orders.unshift(order);
-    this.saveOrders(orders);
-    updateAdminBadge();
-  },
   getAdminPassword() {
     return localStorage.getItem("printlab_admin_pass") || "admin123";
   },
-  setAdminPassword(newPass) {
-    localStorage.setItem("printlab_admin_pass", newPass);
+  setAdminPassword(pass) {
+    localStorage.setItem("printlab_admin_pass", pass);
   }
 };
 
+const DataStore = {
+  async loadAll() {
+    const cfg = initSupabaseClient();
+    if (!supabaseClient) {
+      state.products = LocalStore.getProducts();
+      state.printers = LocalStore.getPrinters();
+      state.orders = LocalStore.getOrders();
+      state.adminPassword = LocalStore.getAdminPassword();
+      updateDbStatusUI(false);
+      return;
+    }
+
+    try {
+      const [prodRes, printRes, orderRes, cfgRes] = await Promise.all([
+        supabaseClient.from("productos").select("*").order("created_at", { ascending: true }),
+        supabaseClient.from("impresoras").select("*").order("created_at", { ascending: true }),
+        supabaseClient.from("solicitudes").select("*").order("created_at", { ascending: false }),
+        supabaseClient.from("configuracion").select("*").eq("key", "admin_password").maybeSingle()
+      ]);
+
+      if (prodRes.error) throw prodRes.error;
+      if (printRes.error) throw printRes.error;
+      if (orderRes.error) throw orderRes.error;
+
+      state.products = (prodRes.data || []).map(mapProductFromDb);
+      state.printers = (printRes.data || []).map(mapPrinterFromDb);
+      state.orders = (orderRes.data || []).map(mapOrderFromDb);
+      state.adminPassword = (cfgRes.data && cfgRes.data.value) ? cfgRes.data.value : LocalStore.getAdminPassword();
+
+      updateDbStatusUI(true, cfg && cfg.source === "archivo" ? "(vía supabase-config.js)" : "(vía configuración local)");
+      subscribeToRealtime();
+    } catch (err) {
+      console.error("Error conectando con Supabase, usando respaldo local:", err);
+      state.products = LocalStore.getProducts();
+      state.printers = LocalStore.getPrinters();
+      state.orders = LocalStore.getOrders();
+      state.adminPassword = LocalStore.getAdminPassword();
+      updateDbStatusUI(false);
+      showToast("⚠️ No se pudo conectar a Supabase (revisa tus tablas/claves). Usando modo local.");
+    }
+  },
+
+  async createProduct(product) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient.from("productos").insert([mapProductToDb(product)]);
+      if (error) throw error;
+    }
+    state.products.push(product);
+    LocalStore.saveProducts(state.products);
+  },
+
+  async deleteProduct(productId) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient.from("productos").delete().eq("id", productId);
+      if (error) throw error;
+    }
+    state.products = state.products.filter(p => p.id !== productId);
+    LocalStore.saveProducts(state.products);
+  },
+
+  async createPrinter(printer) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient.from("impresoras").insert([{
+        id: printer.id,
+        name: printer.name,
+        tagline: printer.tagline,
+        volume: printer.volume,
+        features: printer.features,
+        usage: printer.usage
+      }]);
+      if (error) throw error;
+    }
+    state.printers.push(printer);
+    LocalStore.savePrinters(state.printers);
+  },
+
+  async deletePrinter(printerId) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient.from("impresoras").delete().eq("id", printerId);
+      if (error) throw error;
+    }
+    state.printers = state.printers.filter(p => p.id !== printerId);
+    LocalStore.savePrinters(state.printers);
+  },
+
+  async createOrder(order) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient.from("solicitudes").insert([mapOrderToDb(order)]);
+      if (error) throw error;
+    }
+    state.orders.unshift(order);
+    LocalStore.saveOrders(state.orders);
+    updateAdminBadge();
+  },
+
+  async updateOrderStatus(orderId, newStatus) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient
+        .from("solicitudes")
+        .update({ status: newStatus })
+        .eq("id", orderId);
+      if (error) throw error;
+    }
+    const order = state.orders.find(o => o.id === orderId);
+    if (order) order.status = newStatus;
+    LocalStore.saveOrders(state.orders);
+    updateAdminBadge();
+  },
+
+  async deleteOrder(orderId) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient.from("solicitudes").delete().eq("id", orderId);
+      if (error) throw error;
+    }
+    state.orders = state.orders.filter(o => o.id !== orderId);
+    LocalStore.saveOrders(state.orders);
+    updateAdminBadge();
+  },
+
+  async updateAdminPassword(newPass) {
+    if (isSupabaseConnected && supabaseClient) {
+      const { error } = await supabaseClient
+        .from("configuracion")
+        .upsert([{ key: "admin_password", value: newPass, updated_at: new Date().toISOString() }]);
+      if (error) throw error;
+    }
+    state.adminPassword = newPass;
+    LocalStore.setAdminPassword(newPass);
+  },
+
+  async resetCatalogAndPrinters() {
+    if (isSupabaseConnected && supabaseClient) {
+      // Borrar productos e impresoras actuales e insertar los de fábrica
+      const { error: delProdErr } = await supabaseClient.from("productos").delete().neq("id", "__none__");
+      if (delProdErr) throw delProdErr;
+      const { error: delPrintErr } = await supabaseClient.from("impresoras").delete().neq("id", "__none__");
+      if (delPrintErr) throw delPrintErr;
+
+      const { error: insProdErr } = await supabaseClient.from("productos").insert(DEFAULT_PRODUCTS.map(mapProductToDb));
+      if (insProdErr) throw insProdErr;
+      const { error: insPrintErr } = await supabaseClient.from("impresoras").insert(DEFAULT_PRINTERS);
+      if (insPrintErr) throw insPrintErr;
+    }
+    state.products = [...DEFAULT_PRODUCTS];
+    state.printers = [...DEFAULT_PRINTERS];
+    LocalStore.saveProducts(state.products);
+    LocalStore.savePrinters(state.printers);
+  }
+};
+
+// Suscripción en tiempo real para mantener sincronizados varios dispositivos
+function subscribeToRealtime() {
+  if (!supabaseClient || realtimeChannel) return;
+
+  try {
+    realtimeChannel = supabaseClient
+      .channel("printlab-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "productos" }, async () => {
+        const { data } = await supabaseClient.from("productos").select("*").order("created_at", { ascending: true });
+        if (data) {
+          state.products = data.map(mapProductFromDb);
+          renderProducts(state.currentFilter);
+          populateCalculatorProducts();
+          renderAdminProducts();
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "impresoras" }, async () => {
+        const { data } = await supabaseClient.from("impresoras").select("*").order("created_at", { ascending: true });
+        if (data) {
+          state.printers = data.map(mapPrinterFromDb);
+          renderPrinters();
+          renderAdminPrinters();
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "solicitudes" }, async () => {
+        const { data } = await supabaseClient.from("solicitudes").select("*").order("created_at", { ascending: false });
+        if (data) {
+          state.orders = data.map(mapOrderFromDb);
+          updateAdminBadge();
+          renderAdminOrders();
+        }
+      })
+      .subscribe();
+  } catch (e) {
+    console.warn("Realtime no disponible:", e);
+  }
+}
+
 // Generador de SVGs para renderizar gráficos de productos
 function getProductSvg(shape, color) {
+  const safeColor = escapeHtml(color || "#00ae42");
   switch (shape) {
     case "pot":
       return `
         <svg viewBox="0 0 100 100" class="product-img-svg">
           <defs>
-            <linearGradient id="grad-pot-${color.replace('#','')}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="${color}" stop-opacity="0.9"/>
+            <linearGradient id="grad-pot-${safeColor.replace('#','')}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${safeColor}" stop-opacity="0.9"/>
               <stop offset="100%" stop-color="#0284c7"/>
             </linearGradient>
           </defs>
-          <polygon points="25,35 75,35 68,85 32,85" fill="url(#grad-pot-${color.replace('#','')})"/>
+          <polygon points="25,35 75,35 68,85 32,85" fill="url(#grad-pot-${safeColor.replace('#','')})"/>
           <ellipse cx="50" cy="35" rx="25" ry="7" fill="#0f172a" opacity="0.3"/>
           <ellipse cx="50" cy="34" rx="23" ry="5" fill="#334155"/>
           <path d="M 50 34 Q 50 15 62 18 Q 54 28 50 34" fill="#38bdf8"/>
@@ -228,7 +589,7 @@ function getProductSvg(shape, color) {
       return `
         <svg viewBox="0 0 100 100" class="product-img-svg">
           <polygon points="20,80 80,80 75,70 25,70" fill="#334155"/>
-          <path d="M 30 70 L 65 25 L 72 28 L 38 72 Z" fill="${color}"/>
+          <path d="M 30 70 L 65 25 L 72 28 L 38 72 Z" fill="${safeColor}"/>
           <path d="M 30 70 L 38 70 L 38 60 L 32 60 Z" fill="#64748b"/>
           <rect x="42" y="28" width="30" height="48" rx="4" transform="rotate(-30 42 28)" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
         </svg>
@@ -236,7 +597,7 @@ function getProductSvg(shape, color) {
     case "token":
       return `
         <svg viewBox="0 0 100 100" class="product-img-svg">
-          <rect x="18" y="32" width="64" height="36" rx="8" fill="${color}" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.15))"/>
+          <rect x="18" y="32" width="64" height="36" rx="8" fill="${safeColor}" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.15))"/>
           <circle cx="28" cy="50" r="5" fill="#ffffff"/>
           <text x="56" y="56" fill="#ffffff" font-size="14" font-weight="800" font-family="sans-serif" text-anchor="middle">NAME</text>
         </svg>
@@ -247,8 +608,8 @@ function getProductSvg(shape, color) {
           <rect x="25" y="40" width="50" height="24" rx="8" fill="#334155"/>
           <circle cx="40" cy="52" r="7" fill="#0f172a"/>
           <circle cx="60" cy="52" r="7" fill="#0f172a"/>
-          <path d="M 40 45 L 40 38" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
-          <path d="M 60 45 L 60 38" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
+          <path d="M 40 45 L 40 38" stroke="${safeColor}" stroke-width="3" stroke-linecap="round"/>
+          <path d="M 60 45 L 60 38" stroke="${safeColor}" stroke-width="3" stroke-linecap="round"/>
           <circle cx="40" cy="52" r="4" fill="#38bdf8"/>
           <circle cx="60" cy="52" r="4" fill="#f59e0b"/>
         </svg>
@@ -256,14 +617,14 @@ function getProductSvg(shape, color) {
     case "assist":
       return `
         <svg viewBox="0 0 100 100" class="product-img-svg">
-          <path d="M 25 25 L 75 25 L 75 35 L 35 35 L 35 70 L 65 70 L 65 60 L 75 60 L 75 80 L 25 80 Z" fill="${color}"/>
+          <path d="M 25 25 L 75 25 L 75 35 L 35 35 L 35 70 L 65 70 L 65 60 L 75 60 L 75 80 L 25 80 Z" fill="${safeColor}"/>
           <circle cx="50" cy="20" r="5" fill="#64748b"/>
         </svg>
       `;
     default:
       return `
         <svg viewBox="0 0 100 100" class="product-img-svg">
-          <rect x="25" y="25" width="50" height="50" rx="8" fill="${color}"/>
+          <rect x="25" y="25" width="50" height="50" rx="8" fill="${safeColor}"/>
           <circle cx="38" cy="50" r="5" fill="#ffffff"/>
           <circle cx="62" cy="50" r="5" fill="#ffffff"/>
           <line x1="50" y1="25" x2="50" y2="75" stroke="#ffffff" stroke-width="2"/>
@@ -275,13 +636,14 @@ function getProductSvg(shape, color) {
 // ==========================================================================
 // Renderizado del Catálogo de Productos Público
 // ==========================================================================
-function renderProducts(filter = "todos") {
+function renderProducts(filter = state.currentFilter || "todos") {
+  state.currentFilter = filter;
   const container = document.getElementById("products-container");
   if (!container) return;
 
-  const products = Storage.getProducts();
-  const filtered = filter === "todos" 
-    ? products 
+  const products = state.products;
+  const filtered = filter === "todos"
+    ? products
     : products.filter(p => p.category === filter);
 
   if (filtered.length === 0) {
@@ -295,29 +657,28 @@ function renderProducts(filter = "todos") {
   }
 
   container.innerHTML = filtered.map(prod => `
-    <div class="product-card" data-category="${prod.category}">
+    <div class="product-card" data-category="${escapeHtml(prod.category)}">
       <div class="product-img-wrapper">
-        <span class="custom-badge" style="background-color: ${prod.badgeColor || '#00ae42'};">${prod.badge || prod.category.toUpperCase()}</span>
+        <span class="custom-badge" style="background-color: ${escapeHtml(prod.badgeColor || '#00ae42')};">${escapeHtml(prod.badge || prod.category.toUpperCase())}</span>
         ${getProductSvg(prod.shape || 'default', prod.iconColor || '#00ae42')}
       </div>
       <div class="product-info">
-        <div class="product-category">${prod.category.toUpperCase()}</div>
-        <h3 class="product-name">${prod.name}</h3>
-        <p class="product-desc">${prod.desc}</p>
+        <div class="product-category">${escapeHtml(prod.category.toUpperCase())}</div>
+        <h3 class="product-name">${escapeHtml(prod.name)}</h3>
+        <p class="product-desc">${escapeHtml(prod.desc)}</p>
         <div class="product-meta">
-          <span>⚖️ ${prod.weight}g material</span>
-          <span>⏱️ ${prod.time} aprox.</span>
+          <span>⚖️ ${escapeHtml(prod.weight)}g material</span>
+          <span>⏱️ ${escapeHtml(prod.time)} aprox.</span>
         </div>
         <div class="product-actions">
-          <button class="btn-card-quote" onclick="selectForQuotation('${prod.id}')">Cotizar / Pedir</button>
-          <button class="btn-card-details" onclick="openProductModal('${prod.id}')">Detalles</button>
+          <button class="btn-card-quote" onclick="selectForQuotation('${escapeHtml(prod.id)}')">Cotizar / Pedir</button>
+          <button class="btn-card-details" onclick="openProductModal('${escapeHtml(prod.id)}')">Detalles</button>
         </div>
       </div>
     </div>
   `).join("");
 }
 
-// Configurar Filtros
 function setupFilters() {
   const buttons = document.querySelectorAll(".filter-btn");
   buttons.forEach(btn => {
@@ -337,7 +698,12 @@ function renderPrinters() {
   const container = document.getElementById("printers-container");
   if (!container) return;
 
-  const printers = Storage.getPrinters();
+  const printers = state.printers;
+  if (printers.length === 0) {
+    container.innerHTML = `<p style="color:#94a3b8; grid-column:1/-1; text-align:center;">No hay impresoras registradas en este momento.</p>`;
+    return;
+  }
+
   container.innerHTML = printers.map(p => `
     <div class="printer-card">
       <div class="printer-img-box">
@@ -347,13 +713,13 @@ function renderPrinters() {
           <line x1="28" y1="36" x2="72" y2="36" stroke="#94a3b8" stroke-width="2"/>
         </svg>
       </div>
-      <h3>${p.name}</h3>
-      <p class="tagline">${p.tagline}</p>
+      <h3>${escapeHtml(p.name)}</h3>
+      <p class="tagline">${escapeHtml(p.tagline)}</p>
       <ul class="printer-features">
-        <li><strong>Volumen:</strong> ${p.volume}</li>
-        ${p.features.map(f => `<li>${f}</li>`).join("")}
+        <li><strong>Volumen:</strong> ${escapeHtml(p.volume)}</li>
+        ${(p.features || []).map(f => `<li>${escapeHtml(f)}</li>`).join("")}
       </ul>
-      <span style="font-size:0.8rem; color:#94a3b8;">${p.usage}</span>
+      <span style="font-size:0.8rem; color:#94a3b8;">${escapeHtml(p.usage)}</span>
     </div>
   `).join("");
 }
@@ -365,14 +731,17 @@ function populateCalculatorProducts() {
   const productSelect = document.getElementById("calc-product");
   if (!productSelect) return;
 
-  const products = Storage.getProducts();
+  const products = state.products;
   const currentVal = productSelect.value;
 
   productSelect.innerHTML = products.map(p => `
-    <option value="${p.id}">${p.name} (~${p.weight}g)</option>
+    <option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (~${escapeHtml(p.weight)}g)</option>
   `).join("") + `<option value="custom">Archivo STL propio / Diseño personalizado</option>`;
 
-  if (currentVal) productSelect.value = currentVal;
+  if (currentVal && (currentVal === "custom" || products.some(p => p.id === currentVal))) {
+    productSelect.value = currentVal;
+  }
+  productSelect.dispatchEvent(new Event("change"));
 }
 
 function setupCalculator() {
@@ -381,10 +750,8 @@ function setupCalculator() {
   const colorSelect = document.getElementById("calc-color");
   const qtyInput = document.getElementById("calc-qty");
 
-  populateCalculatorProducts();
-
   function recalculate() {
-    const products = Storage.getProducts();
+    const products = state.products;
     const selectedId = productSelect ? productSelect.value : (products[0] ? products[0].id : "custom");
     const material = materialSelect ? materialSelect.value : "pla";
     const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : 1) || 1);
@@ -434,6 +801,7 @@ function setupCalculator() {
   if (colorSelect) colorSelect.addEventListener("change", recalculate);
   if (qtyInput) qtyInput.addEventListener("input", recalculate);
 
+  populateCalculatorProducts();
   recalculate();
 }
 
@@ -451,8 +819,7 @@ window.selectForQuotation = function(productId) {
 
 // Modal de detalles
 window.openProductModal = function(productId) {
-  const products = Storage.getProducts();
-  const prod = products.find(p => p.id === productId);
+  const prod = state.products.find(p => p.id === productId);
   if (!prod) return;
 
   const modal = document.getElementById("product-modal");
@@ -465,19 +832,19 @@ window.openProductModal = function(productId) {
           ${getProductSvg(prod.shape || 'default', prod.iconColor || '#00ae42')}
         </div>
         <div>
-          <span class="custom-badge" style="position:static; display:inline-block; margin-bottom:0.4rem; background-color:${prod.badgeColor || '#00ae42'};">${prod.badge || prod.category}</span>
-          <h3 style="font-size:1.3rem; margin-bottom:0.3rem;">${prod.name}</h3>
-          <p style="color:#64748b; font-size:0.88rem;">Dimensiones: <strong>${prod.dimensions || 'A convenir'}</strong></p>
+          <span class="custom-badge" style="position:static; display:inline-block; margin-bottom:0.4rem; background-color:${escapeHtml(prod.badgeColor || '#00ae42')};">${escapeHtml(prod.badge || prod.category)}</span>
+          <h3 style="font-size:1.3rem; margin-bottom:0.3rem;">${escapeHtml(prod.name)}</h3>
+          <p style="color:#64748b; font-size:0.88rem;">Dimensiones: <strong>${escapeHtml(prod.dimensions || 'A convenir')}</strong></p>
         </div>
       </div>
-      <p style="color:#334155; line-height:1.5; margin-bottom:1rem;">${prod.desc}</p>
+      <p style="color:#334155; line-height:1.5; margin-bottom:1rem;">${escapeHtml(prod.desc)}</p>
       <div style="background:#f1f5f9; padding:0.9rem; border-radius:8px; margin-bottom:1rem;">
         <h5 style="font-size:0.85rem; color:#0f172a; margin-bottom:0.25rem;">⚙️ Especificaciones de Fabricación:</h5>
-        <p style="font-size:0.82rem; color:#475569;">${prod.specs || 'Impresión en alta definición con tolerancias precisas.'}</p>
+        <p style="font-size:0.82rem; color:#475569;">${escapeHtml(prod.specs || 'Impresión en alta definición con tolerancias precisas.')}</p>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; padding-top:0.75rem; border-top:1px solid #e2e8f0;">
-        <span style="font-size:1.15rem; font-weight:800; color:#00ae42;">Desde $${prod.priceBase.toFixed(2)} USD</span>
-        <button class="btn-primary" onclick="closeProductModal(); selectForQuotation('${prod.id}')" style="padding:0.5rem 1.2rem; font-size:0.85rem;">
+        <span style="font-size:1.15rem; font-weight:800; color:#00ae42;">Desde $${Number(prod.priceBase).toFixed(2)} USD</span>
+        <button class="btn-primary" onclick="closeProductModal(); selectForQuotation('${escapeHtml(prod.id)}')" style="padding:0.5rem 1.2rem; font-size:0.85rem;">
           Cotizar este Objeto →
         </button>
       </div>
@@ -494,21 +861,18 @@ window.closeProductModal = function() {
 // ==========================================================================
 // Procesamiento de Solicitudes de Pedido (Captura de Datos del Cliente)
 // ==========================================================================
-window.submitCustomerOrder = function() {
-  // Inputs de producto
+window.submitCustomerOrder = async function() {
   const productSelect = document.getElementById("calc-product");
   const materialSelect = document.getElementById("calc-material");
   const colorSelect = document.getElementById("calc-color");
   const qtyInput = document.getElementById("calc-qty");
   const elPrice = document.getElementById("calc-res-price");
 
-  // Inputs de datos del cliente
   const nameInput = document.getElementById("cust-name");
   const phoneInput = document.getElementById("cust-phone");
   const emailInput = document.getElementById("cust-email");
   const notesInput = document.getElementById("cust-notes");
 
-  // Validaciones
   const customerName = nameInput ? nameInput.value.trim() : "";
   const customerPhone = phoneInput ? phoneInput.value.trim() : "";
 
@@ -527,12 +891,11 @@ window.submitCustomerOrder = function() {
   const productName = productSelect ? productSelect.options[productSelect.selectedIndex].text : "Pieza 3D";
   const material = materialSelect ? materialSelect.options[materialSelect.selectedIndex].text : "PLA";
   const color = colorSelect ? colorSelect.options[colorSelect.selectedIndex].text : "Negro";
-  const qty = qtyInput ? qtyInput.value : 1;
+  const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : 1) || 1);
   const totalPrice = elPrice ? elPrice.textContent : "$0.00";
-  const customerEmail = emailInput ? emailInput.value.trim() : "No especificado";
-  const customerNotes = notesInput ? notesInput.value.trim() : "Sin notas adicionales";
+  const customerEmail = emailInput && emailInput.value.trim() ? emailInput.value.trim() : "No especificado";
+  const customerNotes = notesInput && notesInput.value.trim() ? notesInput.value.trim() : "Sin notas adicionales";
 
-  // Generar folio único
   const orderFolio = "PL-" + Math.floor(1000 + Math.random() * 9000);
   const now = new Date();
   const dateStr = now.toLocaleDateString("es-ES") + " " + now.toLocaleTimeString("es-ES", {hour: '2-digit', minute:'2-digit'});
@@ -552,18 +915,21 @@ window.submitCustomerOrder = function() {
     status: "Pendiente"
   };
 
-  // Guardar en almacenamiento para el Admin
-  Storage.addOrder(newOrder);
+  try {
+    await DataStore.createOrder(newOrder);
+  } catch (err) {
+    console.error("Error guardando solicitud:", err);
+    showToast("❌ Error al guardar el pedido en la base de datos.");
+    return;
+  }
 
-  // Limpiar campos de cliente
   if (nameInput) nameInput.value = "";
   if (phoneInput) phoneInput.value = "";
   if (emailInput) emailInput.value = "";
   if (notesInput) notesInput.value = "";
 
-  showToast(`✅ ¡Solicitud registrada con éxito! Folio: ${orderFolio}`);
+  showToast(`✅ ¡Solicitud registrada ${isSupabaseConnected ? "en Supabase" : ""}! Folio: ${orderFolio}`);
 
-  // Preparar mensaje para WhatsApp
   const message = `¡Hola PrintLab 3D! Acabo de registrar una solicitud de impresión:%0A%0A` +
     `🔖 *Folio:* ${orderFolio}%0A` +
     `👤 *Cliente:* ${encodeURIComponent(customerName)}%0A` +
@@ -576,7 +942,7 @@ window.submitCustomerOrder = function() {
     `📝 *Notas:* ${encodeURIComponent(customerNotes)}%0A%0A` +
     `¿Podrían confirmarme los tiempos de entrega y métodos de pago?`;
 
-  const whatsappNumber = "593960582877"; // Número directo de WhatsApp (Ecuador: 0960582877)
+  const whatsappNumber = "593960582877";
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
   window.open(whatsappUrl, "_blank");
 };
@@ -589,8 +955,7 @@ let currentAdminTab = "orders";
 function updateAdminBadge() {
   const badge = document.getElementById("admin-orders-badge");
   const tabBadge = document.getElementById("admin-tab-orders-badge");
-  const orders = Storage.getOrders();
-  const pendingCount = orders.filter(o => o.status === "Pendiente").length;
+  const pendingCount = state.orders.filter(o => o.status === "Pendiente").length;
 
   if (badge) {
     badge.textContent = pendingCount;
@@ -602,7 +967,6 @@ function updateAdminBadge() {
   }
 }
 
-// Abrir Modal de Admin (Login o Dashboard si ya inició sesión)
 window.openAdminAccess = function() {
   const isLogged = sessionStorage.getItem("printlab_admin_logged") === "true";
   if (isLogged) {
@@ -618,7 +982,6 @@ window.closeAdminLoginModal = function() {
   if (loginModal) loginModal.classList.remove("active");
 };
 
-// Actualizar visibilidad de controles de administrador en la barra superior
 function updateAdminNavbar() {
   const isLogged = sessionStorage.getItem("printlab_admin_logged") === "true";
   const adminText = document.getElementById("nav-admin-text");
@@ -632,30 +995,47 @@ function updateAdminNavbar() {
   }
 }
 
-// Autenticar Admin
-window.handleAdminLogin = function() {
+window.handleAdminLogin = async function() {
   const passInput = document.getElementById("admin-password-input");
   const pass = passInput ? passInput.value : "";
-  const storedPass = Storage.getAdminPassword();
 
-  if (pass === storedPass) {
+  // Si está conectado a Supabase, consultar la clave más reciente en la BD
+  if (isSupabaseConnected && supabaseClient) {
+    try {
+      const { data } = await supabaseClient
+        .from("configuracion")
+        .select("value")
+        .eq("key", "admin_password")
+        .maybeSingle();
+      if (data && data.value) state.adminPassword = data.value;
+    } catch (e) {
+      console.warn("No se pudo verificar contraseña remota, usando caché:", e);
+    }
+  }
+
+  if (pass === state.adminPassword) {
     sessionStorage.setItem("printlab_admin_logged", "true");
     if (passInput) passInput.value = "";
     closeAdminLoginModal();
     updateAdminNavbar();
-    openAdminDashboard();
+    await openAdminDashboard();
     showToast("🔓 Sesión de Administrador iniciada.");
   } else {
     alert("❌ Contraseña incorrecta. Por favor intenta de nuevo.");
   }
 };
 
-window.openAdminDashboard = function() {
+window.openAdminDashboard = async function() {
   const modal = document.getElementById("admin-dashboard-modal");
   if (modal) {
     modal.classList.add("active");
+    await DataStore.loadAll();
+    renderProducts(state.currentFilter);
+    renderPrinters();
+    populateCalculatorProducts();
     switchAdminTab(currentAdminTab);
     updateAdminBadge();
+    populateSupabaseInputs();
   }
 };
 
@@ -671,7 +1051,6 @@ window.adminLogout = function() {
   showToast("🔒 Has salido del modo administrador.");
 };
 
-// Cambiar de Pestaña en el Admin
 window.switchAdminTab = function(tabName) {
   currentAdminTab = tabName;
   const tabButtons = document.querySelectorAll(".admin-tab-btn");
@@ -688,6 +1067,7 @@ window.switchAdminTab = function(tabName) {
   if (tabName === "orders") renderAdminOrders();
   if (tabName === "products") renderAdminProducts();
   if (tabName === "printers") renderAdminPrinters();
+  if (tabName === "settings") populateSupabaseInputs();
 };
 
 // --------------------------------------------------------------------------
@@ -697,7 +1077,7 @@ function renderAdminOrders() {
   const container = document.getElementById("admin-orders-table-body");
   if (!container) return;
 
-  const orders = Storage.getOrders();
+  const orders = state.orders;
   updateAdminBadge();
 
   if (orders.length === 0) {
@@ -711,21 +1091,21 @@ function renderAdminOrders() {
     return;
   }
 
-  container.innerHTML = orders.map((o, idx) => `
+  container.innerHTML = orders.map(o => `
     <tr>
-      <td><strong>${o.id}</strong><br><span style="font-size:0.75rem; color:#64748b;">${o.date}</span></td>
+      <td><strong>${escapeHtml(o.id)}</strong><br><span style="font-size:0.75rem; color:#64748b;">${escapeHtml(o.date)}</span></td>
       <td>
-        <strong>${o.customerName}</strong><br>
-        <span style="font-size:0.8rem; color:#0284c7;">📱 ${o.customerPhone}</span><br>
-        <span style="font-size:0.75rem; color:#64748b;">✉️ ${o.customerEmail}</span>
+        <strong>${escapeHtml(o.customerName)}</strong><br>
+        <span style="font-size:0.8rem; color:#0284c7;">📱 ${escapeHtml(o.customerPhone)}</span><br>
+        <span style="font-size:0.75rem; color:#64748b;">✉️ ${escapeHtml(o.customerEmail)}</span>
       </td>
       <td>
-        <strong>${o.productName}</strong> (x${o.qty})<br>
-        <span style="font-size:0.78rem; color:#64748b;">🧵 ${o.material} • 🎨 ${o.color}</span>
+        <strong>${escapeHtml(o.productName)}</strong> (x${escapeHtml(o.qty)})<br>
+        <span style="font-size:0.78rem; color:#64748b;">🧵 ${escapeHtml(o.material)} • 🎨 ${escapeHtml(o.color)}</span>
       </td>
-      <td><strong>${o.totalPrice}</strong></td>
+      <td><strong>${escapeHtml(o.totalPrice)}</strong></td>
       <td>
-        <select onchange="updateOrderStatus('${o.id}', this.value)" class="form-control" style="font-size:0.8rem; padding:0.3rem 0.5rem;">
+        <select onchange="updateOrderStatus('${escapeHtml(o.id)}', this.value)" class="form-control" style="font-size:0.8rem; padding:0.3rem 0.5rem;">
           <option value="Pendiente" ${o.status === 'Pendiente' ? 'selected' : ''}>🟡 Pendiente</option>
           <option value="En Impresión" ${o.status === 'En Impresión' ? 'selected' : ''}>🔵 En Impresión</option>
           <option value="Completado" ${o.status === 'Completado' ? 'selected' : ''}>🟢 Completado</option>
@@ -734,39 +1114,41 @@ function renderAdminOrders() {
       </td>
       <td>
         <span style="font-size:0.78rem; color:#475569; display:block; max-width:200px; white-space:normal;">
-          ${o.customerNotes || 'Sin notas'}
+          ${escapeHtml(o.customerNotes || 'Sin notas')}
         </span>
       </td>
       <td>
         <div style="display:flex; gap:0.4rem; align-items:center;">
-          <a href="https://wa.me/${o.customerPhone.replace(/[^0-9]/g, '')}?text=Hola%20${encodeURIComponent(o.customerName)},%20te%20contacto%20de%20PrintLab%203D%20sobre%20tu%20solicitud%20${o.id}..." target="_blank" class="action-btn action-btn-whatsapp" title="Escribir por WhatsApp">
+          <a href="https://wa.me/${String(o.customerPhone).replace(/[^0-9]/g, '')}?text=Hola%20${encodeURIComponent(o.customerName)},%20te%20contacto%20de%20PrintLab%203D%20sobre%20tu%20solicitud%20${encodeURIComponent(o.id)}..." target="_blank" class="action-btn action-btn-whatsapp" title="Escribir por WhatsApp">
             💬 WhatsApp
           </a>
-          <button onclick="deleteOrder('${o.id}')" class="action-btn action-btn-danger" title="Eliminar Solicitud">🗑️</button>
+          <button onclick="deleteOrder('${escapeHtml(o.id)}')" class="action-btn action-btn-danger" title="Eliminar Solicitud">🗑️</button>
         </div>
       </td>
     </tr>
   `).join("");
 }
 
-window.updateOrderStatus = function(orderId, newStatus) {
-  const orders = Storage.getOrders();
-  const order = orders.find(o => o.id === orderId);
-  if (order) {
-    order.status = newStatus;
-    Storage.saveOrders(orders);
-    updateAdminBadge();
+window.updateOrderStatus = async function(orderId, newStatus) {
+  try {
+    await DataStore.updateOrderStatus(orderId, newStatus);
     showToast(`Estado de ${orderId} actualizado a: ${newStatus}`);
+  } catch (err) {
+    console.error(err);
+    showToast("❌ Error al actualizar el estado en Supabase.");
   }
 };
 
-window.deleteOrder = function(orderId) {
+window.deleteOrder = async function(orderId) {
   if (confirm(`¿Estás seguro de eliminar la solicitud ${orderId}?`)) {
-    let orders = Storage.getOrders();
-    orders = orders.filter(o => o.id !== orderId);
-    Storage.saveOrders(orders);
-    renderAdminOrders();
-    showToast(`Solicitud ${orderId} eliminada.`);
+    try {
+      await DataStore.deleteOrder(orderId);
+      renderAdminOrders();
+      showToast(`Solicitud ${orderId} eliminada.`);
+    } catch (err) {
+      console.error(err);
+      showToast("❌ Error al eliminar la solicitud en Supabase.");
+    }
   }
 };
 
@@ -777,7 +1159,7 @@ function renderAdminProducts() {
   const container = document.getElementById("admin-products-table-body");
   if (!container) return;
 
-  const products = Storage.getProducts();
+  const products = state.products;
   container.innerHTML = products.map(p => `
     <tr>
       <td>
@@ -786,23 +1168,23 @@ function renderAdminProducts() {
             ${getProductSvg(p.shape || 'default', p.iconColor || '#00ae42')}
           </div>
           <div>
-            <strong>${p.name}</strong><br>
-            <span style="font-size:0.75rem; color:#64748b;">${p.dimensions || 'N/A'}</span>
+            <strong>${escapeHtml(p.name)}</strong><br>
+            <span style="font-size:0.75rem; color:#64748b;">${escapeHtml(p.dimensions || 'N/A')}</span>
           </div>
         </div>
       </td>
-      <td><span class="custom-badge" style="position:static; display:inline-block; background:${p.badgeColor || '#00ae42'};">${p.category.toUpperCase()}</span></td>
-      <td><strong>$${p.priceBase.toFixed(2)} USD</strong></td>
-      <td>${p.weight} g</td>
-      <td>${p.time}</td>
+      <td><span class="custom-badge" style="position:static; display:inline-block; background:${escapeHtml(p.badgeColor || '#00ae42')};">${escapeHtml(p.category.toUpperCase())}</span></td>
+      <td><strong>$${Number(p.priceBase).toFixed(2)} USD</strong></td>
+      <td>${escapeHtml(p.weight)} g</td>
+      <td>${escapeHtml(p.time)}</td>
       <td>
-        <button onclick="deleteProduct('${p.id}')" class="action-btn action-btn-danger">🗑️ Eliminar</button>
+        <button onclick="deleteProduct('${escapeHtml(p.id)}')" class="action-btn action-btn-danger">🗑️ Eliminar</button>
       </td>
     </tr>
   `).join("");
 }
 
-window.addNewProduct = function() {
+window.addNewProduct = async function() {
   const name = document.getElementById("new-prod-name").value.trim();
   const category = document.getElementById("new-prod-category").value;
   const price = parseFloat(document.getElementById("new-prod-price").value) || 2.50;
@@ -817,7 +1199,6 @@ window.addNewProduct = function() {
     return;
   }
 
-  // Asignar colores e iconos según categoría
   let badgeColor = "#00ae42";
   let shape = "default";
   if (category === "hogar") { badgeColor = "#10b981"; shape = "pot"; }
@@ -841,11 +1222,14 @@ window.addNewProduct = function() {
     specs
   };
 
-  const products = Storage.getProducts();
-  products.push(newProduct);
-  Storage.saveProducts(products);
+  try {
+    await DataStore.createProduct(newProduct);
+  } catch (err) {
+    console.error("Error guardando producto:", err);
+    showToast("❌ Error al guardar el producto en Supabase.");
+    return;
+  }
 
-  // Limpiar formulario
   document.getElementById("new-prod-name").value = "";
   document.getElementById("new-prod-price").value = "";
   document.getElementById("new-prod-weight").value = "";
@@ -854,22 +1238,24 @@ window.addNewProduct = function() {
   document.getElementById("new-prod-desc").value = "";
   document.getElementById("new-prod-specs").value = "";
 
-  // Actualizar vistas
   renderAdminProducts();
   renderProducts();
   populateCalculatorProducts();
-  showToast(`✅ Producto "${name}" agregado al catálogo con éxito.`);
+  showToast(`✅ Producto "${name}" guardado ${isSupabaseConnected ? "en Supabase" : "en catálogo"}.`);
 };
 
-window.deleteProduct = function(productId) {
+window.deleteProduct = async function(productId) {
   if (confirm("¿Estás seguro de que deseas eliminar este producto del catálogo?")) {
-    let products = Storage.getProducts();
-    products = products.filter(p => p.id !== productId);
-    Storage.saveProducts(products);
-    renderAdminProducts();
-    renderProducts();
-    populateCalculatorProducts();
-    showToast("🗑️ Producto eliminado.");
+    try {
+      await DataStore.deleteProduct(productId);
+      renderAdminProducts();
+      renderProducts();
+      populateCalculatorProducts();
+      showToast("🗑️ Producto eliminado.");
+    } catch (err) {
+      console.error(err);
+      showToast("❌ Error al eliminar el producto en Supabase.");
+    }
   }
 };
 
@@ -880,26 +1266,26 @@ function renderAdminPrinters() {
   const container = document.getElementById("admin-printers-table-body");
   if (!container) return;
 
-  const printers = Storage.getPrinters();
+  const printers = state.printers;
   container.innerHTML = printers.map(p => `
     <tr>
-      <td><strong>${p.name}</strong></td>
-      <td>${p.tagline}</td>
-      <td><code>${p.volume}</code></td>
+      <td><strong>${escapeHtml(p.name)}</strong></td>
+      <td>${escapeHtml(p.tagline)}</td>
+      <td><code>${escapeHtml(p.volume)}</code></td>
       <td>
         <ul style="font-size:0.78rem; padding-left:1.2rem; margin:0; color:#475569;">
-          ${p.features.map(f => `<li>${f}</li>`).join("")}
+          ${(p.features || []).map(f => `<li>${escapeHtml(f)}</li>`).join("")}
         </ul>
       </td>
-      <td><span style="font-size:0.8rem; color:#64748b;">${p.usage}</span></td>
+      <td><span style="font-size:0.8rem; color:#64748b;">${escapeHtml(p.usage)}</span></td>
       <td>
-        <button onclick="deletePrinter('${p.id}')" class="action-btn action-btn-danger">🗑️ Eliminar</button>
+        <button onclick="deletePrinter('${escapeHtml(p.id)}')" class="action-btn action-btn-danger">🗑️ Eliminar</button>
       </td>
     </tr>
   `).join("");
 }
 
-window.addNewPrinter = function() {
+window.addNewPrinter = async function() {
   const name = document.getElementById("new-printer-name").value.trim();
   const tagline = document.getElementById("new-printer-tagline").value.trim() || "Máquina de alta precisión";
   const volume = document.getElementById("new-printer-volume").value.trim() || "220 × 220 × 250 mm";
@@ -911,7 +1297,7 @@ window.addNewPrinter = function() {
     return;
   }
 
-  const features = featuresRaw 
+  const features = featuresRaw
     ? featuresRaw.split("\n").map(f => f.trim()).filter(f => f.length > 0)
     : ["Alta velocidad y calibración automática", "Control térmico estable"];
 
@@ -924,38 +1310,94 @@ window.addNewPrinter = function() {
     usage: "Ideal para: " + usage
   };
 
-  const printers = Storage.getPrinters();
-  printers.push(newPrinter);
-  Storage.savePrinters(printers);
+  try {
+    await DataStore.createPrinter(newPrinter);
+  } catch (err) {
+    console.error("Error guardando impresora:", err);
+    showToast("❌ Error al guardar la impresora en Supabase.");
+    return;
+  }
 
-  // Limpiar campos
   document.getElementById("new-printer-name").value = "";
   document.getElementById("new-printer-tagline").value = "";
   document.getElementById("new-printer-volume").value = "";
   document.getElementById("new-printer-features").value = "";
   document.getElementById("new-printer-usage").value = "";
 
-  // Actualizar vistas
   renderAdminPrinters();
   renderPrinters();
-  showToast(`✅ Impresora "${name}" agregada con éxito.`);
+  showToast(`✅ Impresora "${name}" guardada ${isSupabaseConnected ? "en Supabase" : "en el sistema"}.`);
 };
 
-window.deletePrinter = function(printerId) {
+window.deletePrinter = async function(printerId) {
   if (confirm("¿Estás seguro de que deseas eliminar esta impresora de la lista?")) {
-    let printers = Storage.getPrinters();
-    printers = printers.filter(p => p.id !== printerId);
-    Storage.savePrinters(printers);
-    renderAdminPrinters();
-    renderPrinters();
-    showToast("🗑️ Impresora eliminada.");
+    try {
+      await DataStore.deletePrinter(printerId);
+      renderAdminPrinters();
+      renderPrinters();
+      showToast("🗑️ Impresora eliminada.");
+    } catch (err) {
+      console.error(err);
+      showToast("❌ Error al eliminar la impresora en Supabase.");
+    }
   }
 };
 
 // --------------------------------------------------------------------------
-// 4. Configuración & Seguridad (Admin)
+// 4. Configuración de Supabase, Contraseña & Datos
 // --------------------------------------------------------------------------
-window.changeAdminPassword = function() {
+function populateSupabaseInputs() {
+  const urlInput = document.getElementById("sb-url-input");
+  const keyInput = document.getElementById("sb-key-input");
+  const cfg = getActiveSupabaseConfig();
+
+  if (urlInput && cfg) urlInput.value = cfg.url;
+  if (keyInput && cfg) keyInput.value = cfg.anonKey;
+}
+
+window.saveSupabaseSettings = async function() {
+  const url = (document.getElementById("sb-url-input")?.value || "").trim();
+  const key = (document.getElementById("sb-key-input")?.value || "").trim();
+
+  if (!url.startsWith("https://") || key.length < 20) {
+    alert("Por favor ingresa un Project URL (https://...) y una Anon Public Key válidos de Supabase.");
+    return;
+  }
+
+  localStorage.setItem("printlab_sb_url", url);
+  localStorage.setItem("printlab_sb_key", key);
+  realtimeChannel = null;
+
+  await DataStore.loadAll();
+  renderProducts(state.currentFilter);
+  renderPrinters();
+  populateCalculatorProducts();
+  renderAdminOrders();
+  renderAdminProducts();
+  renderAdminPrinters();
+  updateAdminBadge();
+
+  if (isSupabaseConnected) {
+    showToast("✅ ¡Conectado y sincronizado con Supabase!");
+  }
+};
+
+window.clearSupabaseOverride = async function() {
+  localStorage.removeItem("printlab_sb_url");
+  localStorage.removeItem("printlab_sb_key");
+  realtimeChannel = null;
+  await DataStore.loadAll();
+  renderProducts(state.currentFilter);
+  renderPrinters();
+  populateCalculatorProducts();
+  renderAdminOrders();
+  renderAdminProducts();
+  renderAdminPrinters();
+  populateSupabaseInputs();
+  showToast("🔄 Configuración recargada desde supabase-config.js.");
+};
+
+window.changeAdminPassword = async function() {
   const newPass = document.getElementById("new-admin-pass").value.trim();
   const confirmPass = document.getElementById("confirm-admin-pass").value.trim();
 
@@ -969,22 +1411,31 @@ window.changeAdminPassword = function() {
     return;
   }
 
-  Storage.setAdminPassword(newPass);
-  document.getElementById("new-admin-pass").value = "";
-  document.getElementById("confirm-admin-pass").value = "";
-  showToast("🔑 Contraseña de Administrador actualizada correctamente.");
+  try {
+    await DataStore.updateAdminPassword(newPass);
+    document.getElementById("new-admin-pass").value = "";
+    document.getElementById("confirm-admin-pass").value = "";
+    showToast("🔑 Contraseña de Administrador guardada.");
+  } catch (err) {
+    console.error(err);
+    showToast("❌ Error al actualizar contraseña en Supabase.");
+  }
 };
 
-window.resetToFactoryDefaults = function() {
+window.resetToFactoryDefaults = async function() {
   if (confirm("⚠️ ¿Estás seguro de restaurar el catálogo e impresoras a los valores por defecto? Se conservarán los pedidos existentes.")) {
-    localStorage.removeItem("printlab_products");
-    localStorage.removeItem("printlab_printers");
-    renderProducts();
-    renderPrinters();
-    populateCalculatorProducts();
-    renderAdminProducts();
-    renderAdminPrinters();
-    showToast("🔄 Datos del sistema restablecidos por defecto.");
+    try {
+      await DataStore.resetCatalogAndPrinters();
+      renderProducts();
+      renderPrinters();
+      populateCalculatorProducts();
+      renderAdminProducts();
+      renderAdminPrinters();
+      showToast("🔄 Datos restablecidos por defecto.");
+    } catch (err) {
+      console.error(err);
+      showToast("❌ Error al restablecer datos en Supabase.");
+    }
   }
 };
 
@@ -1014,15 +1465,17 @@ document.addEventListener("keydown", (e) => {
 });
 
 // Inicialización General
-document.addEventListener("DOMContentLoaded", () => {
-  renderProducts();
-  renderPrinters();
+document.addEventListener("DOMContentLoaded", async () => {
   setupFilters();
   setupCalculator();
-  updateAdminBadge();
   updateAdminNavbar();
 
-  // Cerrar modales si se hace clic en el fondo oscuro
+  await DataStore.loadAll();
+  renderProducts();
+  renderPrinters();
+  populateCalculatorProducts();
+  updateAdminBadge();
+
   const modals = document.querySelectorAll(".modal-overlay");
   modals.forEach(m => {
     m.addEventListener("click", (e) => {

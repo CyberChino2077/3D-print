@@ -1,48 +1,40 @@
-# PrintLab 3D - Emprendimiento de Impresión 3D
+# PrintLab 3D - Web de Impresión 3D con Supabase y GitHub
 
-Sitio web moderno, tecnológico e interactivo para un emprendimiento de **impresión 3D de objetos simples y funcionales**, con una interfaz directamente inspirada en la estética de **Bambu Lab**.
-
-## 🚀 Cómo abrir la página web
-
-### Opción 1: Abrir directamente el archivo en tu navegador
-Haz doble clic sobre el archivo:
-`C:\Users\santi\.gemini\antigravity\scratch\ods-3d-print\index.html`
-
-O copia y pega esta ruta en la barra de direcciones de Chrome, Edge o Firefox:
-`file:///C:/Users/santi/.gemini/antigravity/scratch/ods-3d-print/index.html`
+Aplicación web interactiva para emprendimiento de impresión 3D con estética inspirada en Bambu Lab, catálogo dinámico, calculadora de cotizaciones, envío de pedidos a WhatsApp (`0960582877`), modo Administrador y persistencia real en la nube mediante **Supabase (PostgreSQL)**.
 
 ---
 
-## 🌟 Secciones del Sitio
+## 🗄️ Paso 1: Conectar con Supabase (Base de Datos en la Nube)
 
-1. **Barra de Navegación Tecnológica (Bambu Lab Style)**:
-   - Logo **PrintLab 3D** con indicador tecnológico.
-   - Enlaces de navegación rápida y botón *"Cotizar Impresión →"*.
-2. **Hero Section de Alto Impacto**:
-   - Fondo oscuro con gradientes suaves.
-   - Titular enfocado en piezas simples, útiles y rápidas.
-   - Ilustración vectorial animada de una impresora 3D compacta (Bambu Lab A1 Mini).
-3. **Banners Rápidos de Materiales**:
-   - Tarjetas informativas sobre filamentos estándar: PLA Premium, PETG resistente y TPU flexible, además de recepción de archivos `.STL` propios.
-4. **Catálogo de Objetos Simples**:
-   - Filtros por categorías: *Hogar & Deco*, *Accesorios & Móviles*, *Oficina & Organización*, *Repuestos & Utilidad*.
-   - 6 objetos cotidianos listos: Maceta minimalista, soporte plegable de celular, llaveros con nombres personalizados, organizadores de cables, gancho para auriculares y repuestos/bisagras a medida.
-   - Ventanas modulares con detalles de fabricación.
-5. **Tecnología e Impresoras 3D**:
-   - Fichas de máquinas de alta velocidad (Bambu Lab A1 Mini, Bambu Lab A1 y Sistema Multicolor AMS).
-6. **Ecosistema de Software**:
-   - Modelado 3D, laminación de precisión con Bambu Studio y monitoreo en vivo con Bambu Handy.
-7. **Calculadora Interactiva de Precios**:
-   - Permite seleccionar el objeto, tipo de filamento (PLA, PETG, TPU), color preferido y cantidad.
-   - Calcula el peso en gramos, tiempo estimado y precio en dólares.
-   - Botón directo para enviar la solicitud detallada por WhatsApp.
-8. **Ventajas del Emprendimiento**:
-   - Personalización total, sin mínimos de compra, entregas en 24-48h y asesoría técnica.
+1. Crea una cuenta gratuita en **[supabase.com](https://supabase.com/)** y crea un nuevo proyecto (ej. `printlab-3d`).
+2. En el menú izquierdo de Supabase, entra a **SQL Editor** $\to$ **New query**.
+3. Abre el archivo [`supabase_schema.sql`](./supabase_schema.sql) de este proyecto, copia todo su contenido, pégalo en el editor SQL y haz clic en **Run**.
+   - Esto creará automáticamente las 4 tablas (`productos`, `impresoras`, `solicitudes`, `configuracion`), sus políticas de acceso y los datos iniciales.
+4. Ve a **Project Settings** (ícono de engranaje) $\to$ **API** y copia:
+   - **Project URL** (ej: `https://xyzabc.supabase.co`)
+   - **Project API keys $\to$ `anon` `public`**
+5. Abre el archivo [`supabase-config.js`](./supabase-config.js) y pega ambos valores:
+   ```javascript
+   window.SUPABASE_CONFIG = {
+     url: "https://TU_PROYECTO.supabase.co",
+     anonKey: "TU_ANON_PUBLIC_KEY"
+   };
+   ```
+
+> 💡 **Tip:** También puedes probar la conexión en vivo entrando al **Panel Admin $\to$ ⚙️ Configuración & Seguridad** dentro de la página web y pegando allí tu URL y Anon Key.
 
 ---
 
-## 🛠️ Personalización
+## 🚀 Paso 2: Subir a GitHub y Publicar Gratis (GitHub Pages o Vercel)
 
-- **Editar productos o precios**: Abre y modifica el arreglo `PRODUCTS` en `app.js`.
-- **Cambiar textos**: Edita `index.html`.
-- **Colores y estilos**: Ajusta las variables CSS en la parte superior de `styles.css`.
+1. Crea un repositorio vacío en **[github.com/new](https://github.com/new)** (por ejemplo `printlab-3d`).
+2. Ejecuta estos comandos en la carpeta del proyecto:
+   ```bash
+   git add .
+   git commit -m "feat: Conexion a Supabase y preparacion para GitHub"
+   git remote set-url origin https://github.com/TU_USUARIO/printlab-3d.git
+   git push -u origin main
+   ```
+3. **Para tener tu enlace público en internet:**
+   - **En GitHub Pages:** En tu repositorio de GitHub ve a **Settings $\to$ Pages**, en *Branch* selecciona `main` (`/ (root)`) y guarda. En 1 minuto tendrás `https://TU_USUARIO.github.io/printlab-3d/`.
+   - **En Vercel:** Entra a [vercel.com](https://vercel.com), haz clic en **Add New Project**, importa tu repositorio `printlab-3d` y presiona **Deploy**.
