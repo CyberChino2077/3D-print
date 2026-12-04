@@ -2,6 +2,8 @@
 // PrintLab 3D - Lógica Completa con Persistencia en Supabase + Respaldo Local
 // ==========================================================================
 
+const WHATSAPP_NUMBER = "593960582877"; // WhatsApp oficial: 0960582877 (Ecuador)
+
 // Productos por defecto (Semilla inicial / Respaldo local)
 const DEFAULT_PRODUCTS = [
   {
@@ -915,21 +917,7 @@ window.submitCustomerOrder = async function() {
     status: "Pendiente"
   };
 
-  try {
-    await DataStore.createOrder(newOrder);
-  } catch (err) {
-    console.error("Error guardando solicitud:", err);
-    showToast("❌ Error al guardar el pedido en la base de datos.");
-    return;
-  }
-
-  if (nameInput) nameInput.value = "";
-  if (phoneInput) phoneInput.value = "";
-  if (emailInput) emailInput.value = "";
-  if (notesInput) notesInput.value = "";
-
-  showToast(`✅ ¡Solicitud registrada ${isSupabaseConnected ? "en Supabase" : ""}! Folio: ${orderFolio}`);
-
+  // Preparar el enlace al mismo chat oficial de WhatsApp (0960582877)
   const message = `¡Hola PrintLab 3D! Acabo de registrar una solicitud de impresión:%0A%0A` +
     `🔖 *Folio:* ${orderFolio}%0A` +
     `👤 *Cliente:* ${encodeURIComponent(customerName)}%0A` +
@@ -942,9 +930,32 @@ window.submitCustomerOrder = async function() {
     `📝 *Notas:* ${encodeURIComponent(customerNotes)}%0A%0A` +
     `¿Podrían confirmarme los tiempos de entrega y métodos de pago?`;
 
-  const whatsappNumber = "593960582877";
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
-  window.open(whatsappUrl, "_blank");
+  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${message}`;
+
+  // Abrir la pestaña de forma síncrona dentro del clic para evitar bloqueo de popups tras await
+  const waTab = window.open("", "_blank");
+
+  try {
+    await DataStore.createOrder(newOrder);
+  } catch (err) {
+    if (waTab && !waTab.closed) waTab.close();
+    console.error("Error guardando solicitud:", err);
+    showToast("❌ Error al guardar el pedido en la base de datos.");
+    return;
+  }
+
+  if (nameInput) nameInput.value = "";
+  if (phoneInput) phoneInput.value = "";
+  if (emailInput) emailInput.value = "";
+  if (notesInput) notesInput.value = "";
+
+  showToast(`✅ ¡Solicitud registrada ${isSupabaseConnected ? "en Supabase" : ""}! Folio: ${orderFolio}`);
+
+  if (waTab && !waTab.closed) {
+    waTab.location.href = whatsappUrl;
+  } else {
+    window.location.href = whatsappUrl;
+  }
 };
 
 // ==========================================================================
